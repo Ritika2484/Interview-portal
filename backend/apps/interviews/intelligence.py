@@ -162,7 +162,10 @@ AUDIENCES = (
 def local_question(configuration, position, previous, follow_up=False):
     used = {question_digest(prompt) for prompt in previous}
     if follow_up:
-        prompt = "Can you clarify your last answer with one specific action and how you checked the result?"
+        prompt = (
+            "Can you clarify your last answer with one specific action "
+            "and how you checked the result?"
+        )
         if question_digest(prompt) not in used:
             return prompt, True
     role = safe_text(configuration.job_role, 100) or "this role"

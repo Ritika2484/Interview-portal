@@ -17,6 +17,7 @@ from apps.ai_services.api import (
     UsageSerializer,
     submit,
 )
+from apps.interviews.services import lock_interviews_for_erasure
 from apps.resumes.models import Resume
 
 from .comparison import compare
@@ -87,6 +88,10 @@ class JobResource(RetrieveDestroyAPIView):
     def destroy(self, request, *args, **kwargs):
         locked_session_user(request)
         return super().destroy(request, *args, **kwargs)
+
+    def perform_destroy(self, instance):
+        lock_interviews_for_erasure(job_description=instance)
+        super().perform_destroy(instance)
 
 
 class GapInput(StrictSerializer):

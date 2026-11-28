@@ -15,6 +15,7 @@ from apps.accounts.services import locked_session_user
 from apps.accounts.throttling import AuthRateThrottle
 from apps.ai_services.api import ConsentInput, FindingSerializer, UsageSerializer, submit
 from apps.ai_services.extraction import ResumeCategory, ground
+from apps.interviews.services import lock_interviews_for_erasure
 
 from .documents import MAX_FILE_BYTES, DocumentError, identify
 from .models import Resume
@@ -126,6 +127,10 @@ class ResumeResource(RetrieveDestroyAPIView):
     def destroy(self, request, *args, **kwargs):
         locked_session_user(request)
         return super().destroy(request, *args, **kwargs)
+
+    def perform_destroy(self, instance):
+        lock_interviews_for_erasure(resume=instance)
+        super().perform_destroy(instance)
 
 
 class ResumeReview(APIView):

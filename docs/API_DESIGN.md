@@ -1,6 +1,6 @@
 # REST API design
 
-Status updated 2026-11-26: health, authentication, owner profiles and current-data deletion are implemented, with development/testing OpenAPI/Swagger. Interview/resume/AI/learning/export/provider-consent endpoints below remain target contracts. A validated OpenAPI schema can be generated; no TypeScript client exists yet. Base path `/api/v1/`; JSON over HTTPS, UUID identifiers and UTC ISO-8601 timestamps. Session-cookie authentication is implemented. See [authentication scope](AUTHENTICATION.md) and [foundation history](PHASE_1_IMPLEMENTATION.md).
+The current API supports health, authentication, owner profiles, data deletion, resume and job analysis, and text mock interviews. The base path is `/api/v1/`. Requests use JSON over HTTPS except multipart document uploads. IDs are UUIDs and timestamps use UTC ISO-8601. The base authentication method is a session cookie. Swagger is available in development and testing. [Authentication API](AUTHENTICATION.md) · [Resume and job analysis API](RESUME_JOB_ANALYSIS.md) · [Text interview API](TEXT_INTERVIEWS.md)
 
 ## Common contract
 
@@ -101,6 +101,8 @@ Gap response fragment:
 ```
 
 ## Interview contracts and state
+
+Phase 4 implements text sessions, pause and resume, one answer per question, history, and preliminary assessment. The [current API and complete sample workflow](TEXT_INTERVIEWS.md) describe these routes. The table below records the broader target API.
 
 | Method / route | Request / behavior | Success |
 | --- | --- | --- |

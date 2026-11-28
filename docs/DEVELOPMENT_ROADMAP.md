@@ -4,6 +4,8 @@ Status updated 2026-11-26: architecture, backend foundation, and the user's Phas
 
 ## Phase plan
 
+Phase 4 now delivers the [text mock interview engine](TEXT_INTERVIEWS.md), with timed sessions, single-answer turns, preliminary assessment, and history.
+
 Phase 3 now delivers [resume and job description analysis](RESUME_JOB_ANALYSIS.md), including private ingestion, review, provider adapters and skill comparisons. The earlier roadmap table uses different phase numbers and covers the broader roadmap.
 
 Delivery update 2026-11-26: the user requested **Phase 2 = Authentication and User Management**. That milestone is implemented and verified; [authentication documentation](AUTHENTICATION.md) records its API and migration. This delivery sequence takes precedence over the original table's numbering. Resume/JD analysis, frontend, generic AI outbox, export and all AI capabilities remain future work; the original Phase 2 resume/JD row is not claimed complete.

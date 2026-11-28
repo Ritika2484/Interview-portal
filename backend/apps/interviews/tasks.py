@@ -8,6 +8,7 @@ from celery import shared_task
 from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
+from pydantic import BaseModel
 
 from apps.ai_services.providers import AnalysisError, structured_output
 
@@ -24,7 +25,13 @@ from .intelligence import (
     safe_text,
     token_reservation,
 )
-from .models import InterviewQuestion, InterviewState, SessionStatus
+from .models import (
+    InterviewAnswer,
+    InterviewConfiguration,
+    InterviewQuestion,
+    InterviewState,
+    SessionStatus,
+)
 from .services import (
     TERMINAL,
     answer_for,
@@ -40,17 +47,17 @@ from .services import (
 logger = logging.getLogger(__name__)
 
 
-@dataclass
+@dataclass(frozen=True)
 class Work:
     lease: uuid.UUID
-    configuration: object
-    question: object
-    answer: object
+    configuration: InterviewConfiguration
+    question: InterviewQuestion | None
+    answer: InterviewAnswer | None
     stage: str
     position: int
     previous: list[str]
     follow_up: bool
-    schema: type
+    schema: type[BaseModel]
     system: str
     payload: dict
     call_provider: bool

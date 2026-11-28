@@ -1,10 +1,12 @@
 # AI Interview Preparation Platform
 
-**Status: backend foundation, authentication, and Phase 3 resume and job description analysis implemented.**
+**Status: backend foundation, authentication, resume and job analysis, and Phase 4 text mock interviews implemented.**
+
+Phase 4 adds timed, resumable interviews with one question at a time, optional hosted generation, preliminary assessment, follow-ups, and saved history. [Run a complete sample interview](docs/TEXT_INTERVIEWS.md).
 
 Phase 3 adds private PDF/DOCX upload, asynchronous extraction, reviewable evidence, pasted JD analysis and explainable skill comparisons. Local extraction works immediately. OpenAI and Gemini extraction require a configured provider and explicit per-submission consent. See [configuration, limits and sample API requests](docs/RESUME_JOB_ANALYSIS.md).
 
-A modular Django REST Framework backend for a future interview preparation platform. The eventual product includes resume/JD analysis, personalized text/voice interviews, grounded feedback, learning plans and analytics. This repository currently provides infrastructure and secure account APIs; those interview/AI workflows remain planned.
+A modular Django REST Framework backend for interview preparation. The current API supports accounts, resume and job analysis, skill comparisons, and text interview practice. Voice interviews, learning plans, and analytics are planned.
 
 ## Implemented foundation
 
@@ -17,7 +19,7 @@ A modular Django REST Framework backend for a future interview preparation platf
 
 Phase 2 adds registration/login, email verification, password recovery, tracked server-side sessions, owner-scoped profiles, candidate/administrator roles and account/personal-data deletion. Authentication emails use a durable PostgreSQL intent queue processed by Celery; no raw tokens enter the broker or database. See [authentication implementation and manual API guide](docs/AUTHENTICATION.md).
 
-Interview workflows, frontend, generic domain jobs/outbox and data export remain future work. [Phase 1 verification](docs/PHASE_1_IMPLEMENTATION.md) remains a historical record.
+Voice interviews, frontend, generic domain jobs/outbox and data export remain future work. [Phase 1 verification](docs/PHASE_1_IMPLEMENTATION.md) remains a historical record.
 
 ## Repository layout
 

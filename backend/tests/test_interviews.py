@@ -427,7 +427,10 @@ def test_ownership_csrf_and_source_erasure(candidate, django_user_model):
     action(other, session_id, "cancel", 404)
     assert submit(other, session_id, question["id"], "Foreign answer").status_code == 404
     assert submit(client, session_id, question["id"], "Private answer").status_code == 202
+    work = claim_work(session_id)
+    result, reason = decide(work, [])
     assert send(client, "delete", f"resumes/{resume.pk}").status_code == 204
+    commit_result(session_id, work, result, reason, [])
     assert not InterviewSession.objects.filter(pk=session_id).exists()
     assert not InterviewAnswer.objects.filter(question_id=question["id"]).exists()
     unlinked = create(client)

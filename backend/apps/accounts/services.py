@@ -308,7 +308,10 @@ def update_profile(request, data, expected_version):
 
 @transaction.atomic
 def delete_data(request, kind):
+    from apps.interviews.services import lock_interviews_for_erasure
+
     user = locked_session_user(request, recent=True)
+    lock_interviews_for_erasure(owner=user)
     now = timezone.now()
     receipt = secrets.token_urlsafe(32)
     deletion = DeletionRequest.objects.create(

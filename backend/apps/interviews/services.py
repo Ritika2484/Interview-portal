@@ -141,6 +141,16 @@ def locked_session(session_id, **filters):
     return InterviewSession.objects.select_for_update().filter(pk=session_id, **filters).first()
 
 
+def lock_interviews_for_erasure(**filters):
+    # Cascades must acquire session locks before touching child rows used by a worker.
+    list(
+        InterviewSession.objects.filter(**filters)
+        .order_by("pk")
+        .select_for_update()
+        .values_list("pk", flat=True)
+    )
+
+
 def latest_question(session):
     return session.questions.select_related("answer").order_by("-position").first()
 

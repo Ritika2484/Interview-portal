@@ -148,8 +148,24 @@ ENABLE_API_DOCS = env.bool("DJANGO_ENABLE_API_DOCS", default=False)
 ENABLE_ADMIN = False
 SPECTACULAR_SETTINGS = {
     "TITLE": "AI Interview Preparation Platform API",
-    "DESCRIPTION": "Backend foundation. No interview or AI endpoints are implemented yet.",
+    "DESCRIPTION": (
+        "Swagger sends CSRF credentials automatically for same-origin writes. "
+        "Use the login operation to establish a browser session. For other HTTP clients, "
+        "GET /api/v1/auth/csrf/, keep its cookie, and send its csrf_token as X-CSRFToken "
+        "with each unsafe request. Repeat the GET after login rotates the cookie. "
+        "Registration requires the policy_version returned by that GET."
+    ),
     "VERSION": "1.0.0",
+    "ENUM_NAME_OVERRIDES": {
+        "InterviewStatusEnum": "apps.interviews.models.SessionStatus",
+        "ExperienceDifficultyEnum": "apps.interviews.models.Difficulty",
+        "AnalysisStatusEnum": [
+            ("pending", "Pending"),
+            ("processing", "Processing"),
+            ("completed", "Completed"),
+            ("failed", "Failed"),
+        ],
+    },
     "SERVE_INCLUDE_SCHEMA": False,
     "SWAGGER_UI_DIST": "SIDECAR",
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
@@ -176,6 +192,8 @@ CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {"socket_timeout": 3}
 CELERY_RESULT_EXPIRES = 3600
 CELERY_WORKER_HIJACK_ROOT_LOGGER = False
 CELERY_BEAT_SCHEDULE = {
+    "dispatch-interviews": {"task": "apps.interviews.tasks.dispatch_interviews", "schedule": 5.0},
+    "dispatch-analysis": {"task": "apps.ai_services.tasks.dispatch_analyses", "schedule": 10.0},
     "auth-email-outbox": {"task": "apps.accounts.tasks.process_auth_emails", "schedule": 10.0},
     "auth-record-retention": {"task": "apps.accounts.tasks.prune_auth_records", "schedule": 3600.0},
 }
@@ -189,7 +207,7 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_ROOT = BASE_DIR / "media"
-# No public MEDIA_URL or upload route: private storage is a later phase.
+# Resume bytes are stored in PostgreSQL and never exposed through MEDIA_URL.
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
@@ -199,6 +217,11 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@example.invalid")
 EMAIL_TIMEOUT = 5
+ANALYSIS_PROVIDER = env("ANALYSIS_PROVIDER", default="local")
+ANALYSIS_MODEL = env("ANALYSIS_MODEL", default="")
+OPENAI_API_KEY = env("OPENAI_API_KEY", default="")
+GEMINI_API_KEY = env("GEMINI_API_KEY", default="")
+ANALYSIS_USD_PER_MILLION = env("ANALYSIS_USD_PER_MILLION", default="")
 
 LOGGING = {
     "version": 1,

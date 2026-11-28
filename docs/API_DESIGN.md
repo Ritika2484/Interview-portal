@@ -30,7 +30,7 @@ Asynchronous success returns 202 plus `Location: /api/v1/operations/{id}/` and `
 
 ## Authentication and account contracts
 
-Implemented 2026-11-26 unless a row below explicitly says planned. [Authentication guide](AUTHENTICATION.md) gives payloads and PowerShell examples. All unsafe routes, including anonymous authentication, require CSRF. Responses contain no raw login bearer token: the server sets an HttpOnly session cookie. Common errors, cookie security and CSRF/If-Match parameters appear in generated OpenAPI. Current profiles use the requested field names below rather than earlier proposed aliases.
+Implemented 2026-11-26 unless a row below explicitly says planned. All unsafe routes, including anonymous authentication, require CSRF. Login sets an HttpOnly session cookie. The generated OpenAPI describes the CSRF requirement and retains the `If-Match` input. Swagger supplies CSRF automatically for same-origin writes. See the payloads and manual examples in the [authentication guide](AUTHENTICATION.md).
 
 | Method / route | Request | Success / permission |
 | --- | --- | --- |
@@ -58,6 +58,8 @@ All unsafe cookie-based requests, including public login/register/reset, require
 Current privacy commands perform small synchronous database erasures and return a terminal receipt (id, kind, state, timestamps, receipt and status_url); they do not return a generic operation_id. Other async/idempotency contracts remain future domain design. GET /me/ returns id/email/role/email_verified_at plus nested profile and an ETag. JWT refresh is unnecessary: idle session renewal is bounded by seven-day absolute expiry. Logout is CSRF-protected and idempotent even for an anonymous client. See the authentication guide for profile bounds and rate limits.
 
 ## Resumes, job descriptions and gaps
+
+Phase 3 is implemented. Use [the current Phase 3 contract and examples](RESUME_JOB_ANALYSIS.md) for route names, payloads and status handling. It uses one record per unique owner/content/provider combination, polls resource status directly, and keeps separate reviewed findings and versioned comparisons. The table below describes the broader target contract.
 
 | Method / route | Request / behavior | Success |
 | --- | --- | --- |

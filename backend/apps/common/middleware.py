@@ -3,6 +3,9 @@ import time
 import uuid
 
 from django.conf import settings
+from django.http import JsonResponse
+
+from apps.accounts.errors import problem_body
 
 from .logging import request_id_context
 
@@ -22,8 +25,32 @@ class RequestLogMiddleware:
         token = request_id_context.set(request_id)
         started = time.monotonic()
         try:
-            response = self.get_response(request)
+            # Check before Django's CSRF machinery parses the multipart body.
+            length = request.META.get("CONTENT_LENGTH", "")
+            if (
+                request.path == "/api/v1/resumes/"
+                and request.method == "POST"
+                and isinstance(length, str)
+                and length.isdecimal()
+                and int(length) > 10 * 1024 * 1024 + 64 * 1024
+            ):
+                response = JsonResponse(
+                    problem_body(request, 413, "FILE_TOO_LARGE", "Resume exceeds 10 MiB."),
+                    status=413,
+                    content_type="application/problem+json",
+                )
+            else:
+                response = self.get_response(request)
             response["X-Request-ID"] = request_id
+            if request.path.startswith(
+                (
+                    "/api/v1/resumes/",
+                    "/api/v1/job-descriptions/",
+                    "/api/v1/gap-analyses/",
+                    "/api/v1/interviews/",
+                )
+            ):
+                response["Cache-Control"] = "no-store"
             response["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"
             if not settings.DEBUG and not settings.ENABLE_API_DOCS:
                 response["Content-Security-Policy"] = (

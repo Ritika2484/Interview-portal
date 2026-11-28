@@ -1,6 +1,8 @@
 # AI Interview Preparation Platform
 
-**Status: backend foundation and Phase 2 authentication/user management implemented; AI and interview features remain planned.**
+**Status: backend foundation, authentication, and Phase 3 resume and job description analysis implemented.**
+
+Phase 3 adds private PDF/DOCX upload, asynchronous extraction, reviewable evidence, pasted JD analysis and explainable skill comparisons. Local extraction works immediately. OpenAI and Gemini extraction require a configured provider and explicit per-submission consent. See [configuration, limits and sample API requests](docs/RESUME_JOB_ANALYSIS.md).
 
 A modular Django REST Framework backend for a future interview preparation platform. The eventual product includes resume/JD analysis, personalized text/voice interviews, grounded feedback, learning plans and analytics. This repository currently provides infrastructure and secure account APIs; those interview/AI workflows remain planned.
 
@@ -15,7 +17,7 @@ A modular Django REST Framework backend for a future interview preparation platf
 
 Phase 2 adds registration/login, email verification, password recovery, tracked server-side sessions, owner-scoped profiles, candidate/administrator roles and account/personal-data deletion. Authentication emails use a durable PostgreSQL intent queue processed by Celery; no raw tokens enter the broker or database. See [authentication implementation and manual API guide](docs/AUTHENTICATION.md).
 
-AI, interview/upload APIs, frontend, generic domain jobs/outbox and data export remain future work. The authentication milestone follows the user's current Phase 2 sequence; the original roadmap's resume/JD phase is still future. The original broader foundation milestone still has pending frontend/export work. [Phase 1 verification](docs/PHASE_1_IMPLEMENTATION.md) remains a historical record.
+Interview workflows, frontend, generic domain jobs/outbox and data export remain future work. [Phase 1 verification](docs/PHASE_1_IMPLEMENTATION.md) remains a historical record.
 
 ## Repository layout
 

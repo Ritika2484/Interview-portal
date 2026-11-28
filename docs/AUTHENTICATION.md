@@ -26,7 +26,7 @@ This revokes existing sessions. Demotion uses `candidate` and removes staff/supe
 
 ## Current API
 
-All routes below have prefix `/api/v1/`. Swagger documents payloads, error responses, session cookies and the CSRF header. Use a cookie-aware client; bootstrap CSRF before every unsafe operation in manual testing so login rotation is handled correctly.
+All routes below have prefix `/api/v1/`. Swagger sends the current CSRF cookie value in one header for same-origin writes. For PowerShell and other HTTP clients, keep the cookie jar and send the token returned by `GET /auth/csrf/`, refreshing after login.
 
 | Method / route | Contract |
 | --- | --- |
@@ -69,11 +69,35 @@ Limits use one atomic Redis Lua operation across independently keyed IP/account 
 
 ## Deletion and retention boundaries
 
+Phase 3 extends these flows to erase private resume bytes, extracted text, job descriptions, and associated skill comparisons. See [Phase 3 storage and privacy](RESUME_JOB_ANALYSIS.md#storage-privacy-and-operational-bounds).
+
 Account erasure locks the owner, revokes tracked sessions, deletes tokens/email intents, and hard-deletes the User and cascaded Profile, policy acceptance and group/permission associations. A random completion receipt remains with owner NULL and no email, user UUID or copied profile. Personal-data erasure instead resets every profile field, removes tokens/pending/delivered email intent records, revokes sessions, and retains email/password/role/verification plus policy acceptance to keep the account usable. The response and guide explicitly distinguish that retained identity from complete account erasure.
 
 Current feature apps do not yet hold resumes, interviews, vector chunks, media or learning history. When those models arrive, their erasure handlers must be added before release; this phase does not claim to purge nonexistent future storage. Requests already transmitting email may finish before erasure takes the lock; delivered messages follow recipient/provider retention. HMAC abuse-prevention counters expire within an hour; no profile or token payload is cached. Restore-time erasure-ledger replay and managed backup expiry remain production work, not an assertion that historical backups are erased now.
 
 Hourly cleanup prunes tokens expired more than a day ago, terminal email-intent metadata older than seven days, expired 30-day receipts, and expired Django sessions, in bounded batches. There is no infinite raw-token log/archive. Monitor pending/failed email intents and run one beat scheduler; local worker startup depends on beat/Mailpit so standard Compose instructions include delivery.
+
+## Manual testing in Swagger UI
+
+1. Open `http://127.0.0.1:8001/api/v1/docs/` in a fresh private window or hard-refresh an existing tab (`Ctrl+F5`). Use `127.0.0.1` throughout the flow. The browser establishes the session when you execute **Login**. Leave **Authorize** blank.
+2. Expand **GET `/api/v1/auth/csrf/`**, click **Try it out**, then **Execute**. Expect **200**. Copy the `policy_version` for registration. The current value is `2026-11-26`.
+3. Expand **POST `/api/v1/auth/register/`**, click **Try it out**, enter the JSON below, then **Execute**. Use a fresh development email address and expect **202**.
+
+   ```json
+   {
+     "email": "swagger-candidate@example.invalid",
+     "password": "Example-Local-Passphrase-84!",
+     "display_name": "Swagger candidate",
+     "accepted_policy_version": "2026-11-26"
+   }
+   ```
+
+4. Check the generated cURL or the browser Network panel. The request has exactly one CSRF header, which may appear as `X-CSRFTOKEN` or in lowercase. The browser sends the `csrftoken` cookie separately. In development the cookie is host-only with `Path=/` and `SameSite=Lax`. JavaScript can read it, and it works over local HTTP. Django checks the header value against the cookie. Production retains Secure cookies and disables Swagger. [Django CSRF documentation](https://docs.djangoproject.com/en/5.2/howto/csrf/)
+5. Open Mailpit at `http://127.0.0.1:8025/`. Submit the email's verification token as `{"token":"…"}` in **POST `/api/v1/auth/verify-email/`**. Expect **200**.
+6. Execute **POST `/api/v1/auth/login/`** with the same email and password. Expect **200**, then execute **GET `/api/v1/me/`** and expect **200**. Keep the Swagger page open. The cookie rotates at login and Swagger reads the new value on the next write.
+7. Execute **POST `/api/v1/auth/reauthenticate/`** with `{"password":"…"}` and expect **204**. Execute **POST `/api/v1/auth/logout/`** with `{}` and expect **204**. Execute **GET `/api/v1/me/`** again and expect **401**. Each POST should show one CSRF header.
+
+If you still see a manual `X-CSRFToken` field, hard-refresh Swagger and check that `/api/v1/schema/` comes from the updated backend. Keep cookies enabled and submit Swagger requests from the same origin. The generated cURL shows headers supplied by Swagger. If you run it outside the browser, use a separate cookie jar and bootstrap as in the PowerShell flow below.
 
 ## Manual API testing with Windows PowerShell
 

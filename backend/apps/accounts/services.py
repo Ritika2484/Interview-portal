@@ -327,6 +327,13 @@ def delete_data(request, kind):
         user.save(update_fields=["deletion_requested_at", "is_active", "updated_at"])
         user.delete()
     else:
+        from apps.interviews.models import InterviewSession
+        from apps.jobs.models import JobDescription
+        from apps.resumes.models import Resume
+
+        InterviewSession.objects.filter(owner=user).delete()
+        Resume.objects.filter(owner=user).delete()
+        JobDescription.objects.filter(owner=user).delete()
         profile = Profile.objects.select_for_update().filter(user=user).first()
         version = profile.version + 1 if profile else 1
         Profile.objects.filter(user=user).delete()

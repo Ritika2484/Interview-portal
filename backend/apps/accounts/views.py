@@ -41,25 +41,13 @@ from .serializers import (
 from .throttling import AuthRateThrottle
 
 
-def account_schema(*, responses, parameters=None, **kwargs):
+def account_schema(*, responses, **kwargs):
     success = responses if isinstance(responses, dict) else {200: responses}
     return extend_schema(
         responses={
             **{status: ProblemSerializer for status in (400, 401, 403, 404, 412, 428, 429, 503)},
             **success,
         },
-        parameters=[
-            OpenApiParameter(
-                "X-CSRFToken",
-                str,
-                OpenApiParameter.HEADER,
-                description=(
-                    "Required for unsafe requests, including anonymous authentication. "
-                    "Fetch via GET /auth/csrf/; refresh after login."
-                ),
-            ),
-            *(parameters or []),
-        ],
         **kwargs,
     )
 

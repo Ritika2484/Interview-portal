@@ -1,12 +1,14 @@
 # System architecture
 
-Status: target design, originally 2026-11-24. Backend infrastructure was added on 2026-11-25; domain/AI workflows below remain planned. See [implemented scope](PHASE_1_IMPLEMENTATION.md).
+The original target design dates to 2026-11-24. The implementation notes below describe milestones added since the initial backend foundation. [Phase 1 verification](PHASE_1_IMPLEMENTATION.md)
+
+Phase 10 implements the React workspace. Vite serves the SPA and proxies same-origin API requests during development. The deployed topology uses a static frontend and TLS reverse proxy, with server-side session and CSRF enforcement in Django. TanStack Query uses abortable reads and polls active work. Performance views use existing interview feedback and learning progress endpoints. [Frontend architecture and verification](FRONTEND.md)
 
 Update 2026-11-26: the user's Phase 2 authentication milestone is implemented with secure server-side sessions, verified email, single-use hashed recovery tokens, versioned owner profiles, candidate/administrator roles and current-data erasure. PostgreSQL-backed authentication email intents are polled by a Celery beat task; Mailpit captures local development mail. This is a bounded authentication queue, not the future generic AI job/outbox service. [Authentication](AUTHENTICATION.md) records migration effects, delivery tradeoffs, security controls and API testing. No JWT, AI features or frontend were added.
 
 ## Implemented foundation naming
 
-The current backend follows the user's implementation request: `feedback` maps to this design's proposed `evaluations` module, `ai_services` maps to `ai`, and Redis replaces the initial Valkey proposal. The ten current apps are accounts, resumes, jobs, interviews, feedback, knowledge, learning, analytics, ai_services and common. Separate skills, workflows, media and audit apps are deferred until their domain features need them. The directory tree and topology below describe the broader target, not an inventory of current files. PostgreSQL/pgvector, Redis/Celery, settings, health, schema, logging and tooling are implemented; the planned outbox, React client and identity/privacy workflows are not yet implemented.
+The original design calls the `feedback` module `evaluations` and the `ai_services` module `ai`. The backend uses Redis with Celery. The core Django apps are accounts, resumes, jobs, interviews, feedback, knowledge, learning, analytics, ai_services, and common. Voice processing lives in its own app. The topology below describes the broader design, including a shared outbox and production object storage.
 
 ## Goals and boundaries
 
@@ -149,6 +151,8 @@ STT adapter returns transcript, segments/timestamps, language and optional engin
 TTS synthesizes only stored, authorized question text. Cache by question content hash, voice, locale and model revision, with owner scope for personalized questions. Optional local [Piper](https://github.com/OHF-Voice/piper1-gpl) requires GPL and individual voice model license review; a hosted TTS adapter is an alternative. Browser speech synthesis is a convenience fallback with device-dependent privacy/quality, disclosed before use. TTS failure never blocks text. Do not expose long-lived provider keys or allow arbitrary billable synthesis from clients.
 
 ## Learning plans and analytics
+
+Phase 9 implements a curated topic/skill taxonomy and a deterministic planner. It separates insufficient evidence from demonstrated weakness, schedules prerequisites and spaced reviews, and replaces eligible pending work after interviews. Optional hosted coaching receives only bounded catalog signals. [Implemented learning workflow](LEARNING_PLANS.md)
 
 Plans combine confirmed gaps and repeated rubric weaknesses with a curator-reviewed resource catalog. Suggest 2–4 weekly objectives and concrete exercises; users control task completion. Link every task to skill/gap or evaluation evidence and a resource. Generated URLs must resolve to catalog entries; no invented courses.
 

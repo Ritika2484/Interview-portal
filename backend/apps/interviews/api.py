@@ -248,11 +248,14 @@ class SessionDetail(SessionView):
     @extend_schema(responses={204: None})
     @transaction.atomic
     def delete(self, request, pk):
+        from apps.learning.services import mark_refresh
+
         owner = locked_session_user(request)
         session = get_object_or_404(
             InterviewSession.objects.select_for_update(), pk=pk, owner=owner
         )
         session.delete()
+        mark_refresh(owner.pk, erased=True)
         return Response(status=204)
 
 

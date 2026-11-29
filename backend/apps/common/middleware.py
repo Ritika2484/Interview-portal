@@ -63,6 +63,7 @@ class RequestLogMiddleware:
                     "/api/v1/job-descriptions/",
                     "/api/v1/gap-analyses/",
                     "/api/v1/interviews/",
+                    "/api/v1/learning/",
                 )
             ):
                 response["Cache-Control"] = "no-store"

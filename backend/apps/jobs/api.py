@@ -90,8 +90,11 @@ class JobResource(RetrieveDestroyAPIView):
         return super().destroy(request, *args, **kwargs)
 
     def perform_destroy(self, instance):
+        from apps.learning.services import mark_refresh
+
         lock_interviews_for_erasure(job_description=instance)
         super().perform_destroy(instance)
+        mark_refresh(instance.owner_id, erased=True)
 
 
 class GapInput(StrictSerializer):

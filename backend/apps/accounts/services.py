@@ -332,8 +332,11 @@ def delete_data(request, kind):
     else:
         from apps.interviews.models import InterviewSession
         from apps.jobs.models import JobDescription
+        from apps.learning.models import LearningPlan, UserSkillProgress
         from apps.resumes.models import Resume
 
+        LearningPlan.objects.filter(owner=user).delete()
+        UserSkillProgress.objects.filter(owner=user).delete()
         InterviewSession.objects.filter(owner=user).delete()
         Resume.objects.filter(owner=user).delete()
         JobDescription.objects.filter(owner=user).delete()

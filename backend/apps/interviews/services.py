@@ -205,6 +205,10 @@ def finish(session, runtime, status, reason, now):
         ai_scored_count=len(scores),
         average_ai_score=round(sum(scores) / len(scores), 2) if scores else None,
     )
+    if status == SessionStatus.COMPLETED:
+        from apps.learning.services import mark_refresh
+
+        mark_refresh(session.owner_id)
 
 
 def expired(session, runtime, now):

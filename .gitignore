@@ -16,4 +16,8 @@ reports/
 .runtime/
 *.log
 .DS_Store
+frontend/node_modules/
+frontend/dist/
+frontend/playwright-report/
+frontend/test-results/
 

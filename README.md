@@ -1,6 +1,10 @@
 # AI Interview Preparation Platform
 
-**Status:** Authentication, resume and job analysis, text and voice interviews, retrieval, answer feedback, and Phase 8 adaptive orchestration are implemented.
+**Status:** Phase 10 adds the React frontend for accounts, resume and job analysis, text and voice interviews, feedback, learning plans, performance analytics, privacy controls, and knowledge-base administration.
+
+Run the browser workspace at `http://localhost:5173` with Django and Celery in Docker Compose. [Frontend setup and browser verification](docs/FRONTEND.md)
+
+Phase 9 adds evidence-linked 7-, 14-, and 30-day preparation plans with prerequisites, curated practice, spaced review, and progress tracking. [Learning APIs and sample plans](docs/LEARNING_PLANS.md)
 
 Phase 8 adds an optional LangGraph mode with checkpoint recovery, topic planning, evidence-guided follow-ups, difficulty adjustment, and a final report and learning plan. [Adaptive orchestration guide and comparison](docs/ADAPTIVE_ORCHESTRATION.md)
 
@@ -14,7 +18,7 @@ Phase 4 adds timed, resumable interviews with one question at a time, optional h
 
 Phase 3 adds private PDF/DOCX upload, asynchronous extraction, reviewable evidence, pasted JD analysis and explainable skill comparisons. Local extraction works immediately. OpenAI and Gemini extraction require a configured provider and explicit per-submission consent. See [configuration, limits and sample API requests](docs/RESUME_JOB_ANALYSIS.md).
 
-A modular Django REST Framework backend for interview preparation. The current API supports accounts, resume and job analysis, skill comparisons, and text interview practice. Voice interviews, learning plans, and analytics are planned.
+A modular Django REST Framework backend and React workspace for interview preparation.
 
 ## Implemented foundation
 
@@ -27,7 +31,7 @@ A modular Django REST Framework backend for interview preparation. The current A
 
 Phase 2 adds registration/login, email verification, password recovery, tracked server-side sessions, owner-scoped profiles, candidate/administrator roles and account/personal-data deletion. Authentication emails use a durable PostgreSQL intent queue processed by Celery; no raw tokens enter the broker or database. See [authentication implementation and manual API guide](docs/AUTHENTICATION.md).
 
-Voice interviews, frontend, generic domain jobs/outbox and data export remain future work. [Phase 1 verification](docs/PHASE_1_IMPLEMENTATION.md) remains a historical record.
+[Phase 1 verification](docs/PHASE_1_IMPLEMENTATION.md) records the initial backend setup.
 
 ## Repository layout
 
@@ -38,6 +42,7 @@ backend/
   apps/                    # ten independently registered domain modules
   tests/                   # security, schema, database, HTTP and worker checks
   Dockerfile               # development and production targets
+frontend/                  # React app, generated API contracts, Vitest and Playwright suites
 requirements/              # exact runtime and development dependency closures
 scripts/                   # safe local environment setup, native tests, hook checks
 .github/workflows/ci.yml
@@ -91,7 +96,7 @@ docker compose --profile test run --rm test
 docker compose down
 ```
 
-The worker now also processes authentication email intents and retention cleanup. Compose starts a singleton `beat` scheduler and local Mailpit with the worker. View verification/reset emails at `http://localhost:8025`; SMTP is loopback-only on host port 1025. Mailpit is a development inbox and never relays mail externally. Account links contain tokens for a future frontend; until then use the API guide to submit the token. No public task-dispatch endpoint exists. Future billable/domain jobs still require the generic outbox/deduplication layer.
+The worker also processes authentication email intents and retention cleanup. Compose starts a singleton `beat` scheduler and local Mailpit with the worker. View verification and reset emails at `http://localhost:8025`. Email links open the React authentication screens when `AUTH_PUBLIC_BASE_URL` points at the frontend. [Frontend setup and browser verification](docs/FRONTEND.md)
 
 ## Native API and tooling on Windows
 

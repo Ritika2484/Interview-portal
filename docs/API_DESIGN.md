@@ -1,5 +1,7 @@
 # REST API design
 
+Phase 9 adds owner-scoped learning plans, daily tasks, practice recommendations, and skill and topic progress under `/api/v1/learning/`. [Learning API contracts](LEARNING_PLANS.md#api-contract)
+
 Phase 8 adds an optional `orchestration: "langgraph"` request field for interview creation and a read-only owner status and report endpoint at `/api/v1/interviews/{id}/orchestration/`. [Adaptive API and workflow](ADAPTIVE_ORCHESTRATION.md#api)
 
 Phase 7 adds a turn-based recording upload, status, playback, transcript review, confirmation and deletion contract. [Voice routes and status codes](VOICE_INTERVIEWS.md#voice-api)

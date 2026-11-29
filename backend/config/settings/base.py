@@ -204,6 +204,10 @@ CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {"socket_timeout": 3}
 CELERY_RESULT_EXPIRES = 3600
 CELERY_WORKER_HIJACK_ROOT_LOGGER = False
 CELERY_BEAT_SCHEDULE = {
+    "dispatch-learning-plans": {
+        "task": "apps.learning.tasks.dispatch_learning_plans",
+        "schedule": 10.0,
+    },
     "dispatch-graph-reports": {
         "task": "apps.interviews.tasks.dispatch_graph_reports",
         "schedule": 10.0,

@@ -12,6 +12,7 @@ from apps.voice.api import VoicePolicy, practice
 urlpatterns = [
     path("api/v1/", include("apps.accounts.urls")),
     path("api/v1/interviews/", include("apps.interviews.urls")),
+    path("api/v1/learning/", include("apps.learning.api")),
     path("api/v1/voice/options/", VoicePolicy.as_view(), name="voice-options"),
     path("voice/", practice, name="voice-practice"),
     path("api/v1/admin/knowledge/", include("apps.knowledge.api")),

@@ -12,6 +12,8 @@ from apps.accounts.errors import AccountError
 from apps.accounts.serializers import StrictSerializer
 from apps.accounts.services import locked_session_user
 from apps.accounts.throttling import AuthRateThrottle
+from apps.knowledge.models import Topic
+from apps.knowledge.retrieval import published_chunks
 
 from . import services
 from .models import (
@@ -30,6 +32,7 @@ class SessionInput(StrictSerializer):
     job_role = serializers.CharField(max_length=120)
     interview_type = serializers.ChoiceField(choices=InterviewType.choices)
     difficulty = serializers.ChoiceField(choices=Difficulty.choices)
+    knowledge_topic = serializers.ChoiceField(choices=Topic.choices, required=False)
     duration_minutes = serializers.IntegerField(min_value=1, max_value=60)
     question_count = serializers.IntegerField(min_value=1, max_value=20)
     resume_id = serializers.UUIDField(required=False, allow_null=True)
@@ -49,6 +52,7 @@ class ConfigurationOutput(serializers.ModelSerializer):
             "job_role",
             "interview_type",
             "difficulty",
+            "knowledge_topic",
             "duration_minutes",
             "question_count",
             "token_budget",
@@ -73,16 +77,37 @@ class AnswerOutput(serializers.ModelSerializer):
         fields = ["id", "question_id", "text", "created_at"]
 
 
+class CitationOutput(serializers.Serializer):
+    chunk_id = serializers.UUIDField()
+    document_id = serializers.UUIDField()
+    key = serializers.CharField()
+    version = serializers.CharField()
+    title = serializers.CharField()
+    section = serializers.CharField()
+    source_url = serializers.URLField(allow_blank=True)
+    related_url = serializers.URLField(allow_blank=True, default="")
+    license = serializers.CharField()
+    current = serializers.BooleanField()
+    quote = serializers.CharField(required=False)
+
+
 class AssessmentOutput(serializers.Serializer):
     source = serializers.ChoiceField(choices=["local", "ai"])
     score = serializers.IntegerField(allow_null=True)
     feedback = serializers.CharField()
+    evidence_status = serializers.ChoiceField(
+        choices=["grounded", "insufficient_evidence", "not_applicable", "legacy"],
+        default="legacy",
+    )
+    citations = CitationOutput(many=True, default=list)
+    learning_resources = CitationOutput(many=True, default=list)
 
 
 class HistoryItem(serializers.Serializer):
     question = QuestionOutput()
     answer = AnswerOutput(allow_null=True)
     assessment = AssessmentOutput(allow_null=True)
+    question_sources = CitationOutput(many=True)
 
 
 class SummaryOutput(serializers.ModelSerializer):
@@ -233,13 +258,41 @@ class SessionHistory(SessionView):
     @transaction.atomic
     def get(self, request, pk):
         session = owner_session(request, pk)
+        terminal = session.status in services.TERMINAL
         history = []
+        cited_ids = set()
         for question in session.questions.select_related("answer"):
             answer = services.answer_for(question)
-            assessment = (
-                answer.assessment if answer and session.status in services.TERMINAL else None
+            assessment = answer.assessment if answer and terminal else None
+            sources = question.citations if terminal else []
+            citations = assessment.get("citations", []) if assessment else []
+            resources = assessment.get("learning_resources", []) if assessment else []
+            cited_ids.update(item["chunk_id"] for item in [*sources, *citations, *resources])
+            history.append(
+                {
+                    "question": question,
+                    "answer": answer,
+                    "assessment": assessment,
+                    "question_sources": sources,
+                }
             )
-            history.append({"question": question, "answer": answer, "assessment": assessment})
+        active = {
+            str(chunk_id)
+            for chunk_id in published_chunks().filter(pk__in=cited_ids).values_list("pk", flat=True)
+        }
+        for item in history:
+            for source in item["question_sources"]:
+                source["current"] = source["chunk_id"] in active
+            if assessment := item["assessment"]:
+                for citation in assessment.get("citations", []):
+                    citation["current"] = citation["chunk_id"] in active
+                    if not citation["current"]:
+                        citation.pop("quote", None)
+                assessment["learning_resources"] = [
+                    {**resource, "current": True}
+                    for resource in assessment.get("learning_resources", [])
+                    if resource["chunk_id"] in active
+                ]
         return Response(HistoryItem(history, many=True).data)
 
 

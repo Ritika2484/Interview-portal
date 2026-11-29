@@ -1,6 +1,7 @@
 from django.db import models
 
 from apps.common.models import TimestampedUUIDModel
+from apps.knowledge.models import Topic
 
 
 class SessionStatus(models.TextChoices):
@@ -61,6 +62,7 @@ class InterviewConfiguration(TimestampedUUIDModel):
     token_budget = models.PositiveIntegerField()
     provider = models.CharField(max_length=12)
     provider_model = models.CharField(max_length=120, blank=True)
+    knowledge_topic = models.CharField(max_length=24, choices=Topic.choices, blank=True)
     resume_revision = models.PositiveIntegerField(null=True)
     context = models.JSONField(default=dict)
 
@@ -118,6 +120,7 @@ class InterviewQuestion(TimestampedUUIDModel):
     prompt = models.TextField()
     digest = models.CharField(max_length=64)
     source = models.CharField(max_length=8)
+    citations = models.JSONField(default=list)
     follow_up_to = models.ForeignKey(
         "self", null=True, on_delete=models.CASCADE, related_name="follow_ups"
     )

@@ -1,0 +1,92 @@
+[
+  {
+    "key": "python-generators", "title": "Python generator iteration", "topic": "python", "kind": "documentation",
+    "related_url": "https://docs.python.org/3/glossary.html#term-generator",
+    "content": "## Generator state and exhaustion\nA Python generator suspends execution at yield. Iteration resumes the same frame, so local variables survive between yielded values. A generator iterator is single-pass. When it returns, next raises StopIteration and subsequent iteration stays exhausted. Lazy production can reduce peak memory, but a consumer that collects every value still pays to store the full result."
+  },
+  {
+    "key": "python-context-managers", "title": "Python context manager cleanup", "topic": "python", "kind": "question",
+    "related_url": "https://docs.python.org/3/reference/compound_stmts.html#the-with-statement",
+    "content": "## Interview exercise\nHow would you use a Python context manager to close a file when a parser raises an exception? Discuss resource lifetime, the with statement, and how you would test cleanup on both the normal and exceptional paths."
+  },
+  {
+    "key": "django-related-queries", "title": "Django related-object loading", "topic": "django", "kind": "documentation",
+    "related_url": "https://docs.djangoproject.com/en/5.2/ref/models/querysets/#select-related",
+    "content": "## select_related and prefetch_related\nA Django QuerySet can trigger an N plus one query pattern if each row causes another database request for a related object. select_related joins single-valued foreign-key and one-to-one relations in the main query. prefetch_related issues separate queries and connects related results in Python, so it can handle many-to-many and reverse many-to-one relations. Measure query count and memory against representative data."
+  },
+  {
+    "key": "django-atomic", "title": "Django transaction boundaries", "topic": "django", "kind": "education",
+    "related_url": "https://docs.djangoproject.com/en/5.2/topics/db/transactions/",
+    "content": "## Atomic blocks and commit callbacks\nA Django atomic block groups database operations into a transaction or savepoint. Use a commit callback for an operation that should only run after the transaction commits, such as scheduling a worker to read the new row. A commit callback does not make the database and broker a single durable transaction."
+  },
+  {
+    "key": "sql-composite-index", "title": "PostgreSQL multicolumn SQL indexes", "topic": "sql", "kind": "documentation",
+    "related_url": "https://www.postgresql.org/docs/current/indexes-multicolumn.html",
+    "content": "## Composite B-tree indexes\nA composite B-tree index can help a SQL query that filters on its leading columns. Equality conditions on leading columns and an inequality on the next one can restrict the scanned portion. The PostgreSQL planner may choose a different query plan based on statistics and estimated cost. Compare EXPLAIN results and the write overhead before adding a duplicate index."
+  },
+  {
+    "key": "sql-isolation", "title": "Serialization failures", "topic": "sql", "kind": "reference_answer",
+    "related_url": "https://www.postgresql.org/docs/current/transaction-iso.html",
+    "content": "## Retrying a transaction\nPostgreSQL can abort a serializable transaction when the concurrent execution cannot be ordered as independent serial transactions. This is a serialization failure. Retry the entire transaction from the beginning within a bounded retry policy. External side effects require their own idempotency or transactional outbox."
+  },
+  {
+    "key": "structures-hash-tables", "title": "Hash table collision handling", "topic": "data_structures", "kind": "education",
+    "related_url": "https://opendatastructures.org/",
+    "content": "## Collision handling\nA hash table collision happens when distinct keys map to the same bucket. Separate chaining stores colliding entries together. Open addressing probes alternative slots under a defined sequence. Lookup can be expected constant time with a suitable hash function and bounded load factor, while heavy clustering can increase the cost."
+  },
+  {
+    "key": "structures-heaps", "title": "Heap-based priority queues", "topic": "data_structures", "kind": "question",
+    "related_url": "https://opendatastructures.org/",
+    "content": "## Interview exercise\nHow would you use a binary heap to implement a priority queue for expiring jobs? Discuss insertion, removing the next job, equal-priority ordering, and how changes to an existing priority would affect your design."
+  },
+  {
+    "key": "algorithms-binary-search", "title": "Binary search boundaries", "topic": "algorithms", "kind": "education",
+    "related_url": "https://docs.python.org/3/library/bisect.html",
+    "content": "## Invariants and boundary cases\nBinary search narrows a search interval using a monotonic predicate. A half-open interval convention helps define the empty case. Maintain an invariant explaining which part of the interval could still contain the boundary. Test an empty sequence, duplicates, and targets beyond both ends. The search takes logarithmic comparisons."
+  },
+  {
+    "key": "algorithms-bfs", "title": "Breadth-first search distances", "topic": "algorithms", "kind": "reference_answer",
+    "related_url": "https://opendatastructures.org/",
+    "content": "## Shortest paths in unweighted graphs\nBreadth-first search visits vertices in increasing edge distance from the starting vertex. Enqueue each newly discovered vertex once and record its predecessor when discovered. This finds shortest paths by number of edges in an unweighted graph. Nonuniform edge weights require a different strategy."
+  },
+  {
+    "key": "rest-idempotency", "title": "HTTP method idempotency", "topic": "rest_apis", "kind": "documentation",
+    "related_url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2",
+    "content": "## Retries and idempotency\nAn HTTP method is idempotent when repeating the same request has the same intended effect as performing it once. Status codes and bodies can differ across repeats. PUT and DELETE have idempotent method semantics. For a retryable POST, the application can persist an idempotency key with the operation and detect conflicting reuse."
+  },
+  {
+    "key": "rest-preconditions", "title": "HTTP conditional writes", "topic": "rest_apis", "kind": "education",
+    "related_url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1",
+    "content": "## Preventing lost updates\nA client can send If-Match with an entity tag from a prior representation. The server checks whether that representation is still current before applying the update. A failed precondition can return HTTP 412. This allows clients to detect concurrent changes and decide how to reconcile them."
+  },
+  {
+    "key": "os-virtual-memory", "title": "Virtual memory and page faults", "topic": "operating_systems", "kind": "education",
+    "related_url": "https://pages.cs.wisc.edu/~remzi/OSTEP/",
+    "content": "## Address translation and page faults\nVirtual memory maps process addresses to physical pages under operating system control. A page fault transfers control to the kernel when an access cannot proceed with the current mapping or permissions. Some faults are resolved by establishing a mapping or retrieving a page. Invalid accesses may be reported to the process."
+  },
+  {
+    "key": "os-processes-threads", "title": "Process and thread isolation", "topic": "operating_systems", "kind": "question",
+    "related_url": "https://pages.cs.wisc.edu/~remzi/OSTEP/",
+    "content": "## Interview exercise\nHow would you compare processes and threads for isolating independent jobs in an operating system? Explain memory sharing, synchronization needs, crash boundaries, and the costs you would measure under load."
+  },
+  {
+    "key": "networking-tcp", "title": "TCP connection establishment", "topic": "networking", "kind": "documentation",
+    "related_url": "https://www.rfc-editor.org/rfc/rfc9293.html",
+    "content": "## Three-way handshake\nA typical TCP connection opens with SYN, SYN-ACK, and ACK. The handshake synchronizes initial sequence numbers. A retransmission can handle packet loss during connection establishment. TCP exposes an ordered byte stream. Application protocols still define how that stream is divided into messages."
+  },
+  {
+    "key": "networking-dns", "title": "DNS resolver caching", "topic": "networking", "kind": "question",
+    "related_url": "https://www.rfc-editor.org/rfc/rfc1034.html",
+    "content": "## Interview exercise\nWhy can two DNS resolvers briefly return different addresses after a record changes? Describe caching, the role of the time to live, and the observations you would gather to distinguish an expired entry from an incorrect authoritative response."
+  },
+  {
+    "key": "design-cache-aside", "title": "Cache-aside consistency", "topic": "system_design", "kind": "education",
+    "related_url": "https://aws.amazon.com/builders-library/caching-challenges-and-strategies/",
+    "content": "## Cache-aside reads and invalidation\nA cache-aside read checks the cache, reads the underlying store on a miss, and may populate the cache. Writes need a separate invalidation or update policy. TTL can bound the lifetime of cached values but does not remove races between reads and writes. Measure stale reads, cache hit rate, and request amplification during a cache outage."
+  },
+  {
+    "key": "design-load-shedding", "title": "Load shedding for overload", "topic": "system_design", "kind": "reference_answer",
+    "related_url": "https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/",
+    "content": "## Bounded work under overload\nLoad shedding rejects or deprioritizes requests before saturated resources exhaust their capacity. Queue limits, deadlines, and per-client budgets can protect critical operations. Clients should avoid immediate unbounded retries. Validate the policy with overload tests that measure useful work completed and recovery time."
+  }
+]

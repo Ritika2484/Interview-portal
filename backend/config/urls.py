@@ -11,6 +11,7 @@ from apps.resumes.api import ResumeList, ResumeResource, ResumeReview
 urlpatterns = [
     path("api/v1/", include("apps.accounts.urls")),
     path("api/v1/interviews/", include("apps.interviews.urls")),
+    path("api/v1/admin/knowledge/", include("apps.knowledge.api")),
     path("api/v1/resumes/", ResumeList.as_view(), name="resume-list"),
     path("api/v1/resumes/<uuid:pk>/", ResumeResource.as_view(), name="resume-detail"),
     path("api/v1/resumes/<uuid:pk>/review/", ResumeReview.as_view(), name="resume-review"),

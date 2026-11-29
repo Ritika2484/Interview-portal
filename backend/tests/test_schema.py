@@ -44,6 +44,9 @@ def test_schema_is_valid_and_contains_foundation_and_account_endpoints():
         "/api/v1/interviews/{id}/questions/{question_id}/answers/",
         "/api/v1/interviews/{id}/history/",
         "/api/v1/interviews/{id}/summary/",
+        "/api/v1/admin/knowledge/documents/",
+        "/api/v1/admin/knowledge/documents/{id}/",
+        "/api/v1/admin/knowledge/documents/{id}/reindex/",
     }
     assert "503" in schema["paths"]["/health/ready/"]["get"]["responses"]
     assert "401" in schema["paths"]["/api/v1/auth/login/"]["post"]["responses"]

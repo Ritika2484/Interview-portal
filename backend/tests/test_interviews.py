@@ -322,7 +322,11 @@ def test_hosted_generation_assessment_redaction_and_duplicate_fallback(
     client, user = candidate
     resume, job = source_models(user)
     session_id = create(
-        client, allow_external_ai=True, resume_id=str(resume.pk), job_description_id=str(job.pk)
+        client,
+        interview_type="behavioral",
+        allow_external_ai=True,
+        resume_id=str(resume.pk),
+        job_description_id=str(job.pk),
     )
     calls = []
 
@@ -402,7 +406,7 @@ def test_worker_fallback_keeps_answers_and_respects_budget(candidate, settings, 
     history = get(client, session_id, "history/")
     assert history[0]["answer"]["text"] == "Preserve this answer."
     assert history[0]["assessment"]["score"] is None
-    assert len(calls) == (0 if error == "budget" else 2)
+    assert len(calls) == (0 if error == "budget" else 1)
 
 
 def test_ownership_csrf_and_source_erasure(candidate, django_user_model):

@@ -94,6 +94,8 @@ React uses route-level features, generated OpenAPI types, TanStack Query for ser
 
 ## RAG and evaluation
 
+Phase 5 implements a shared-only corpus with LangChain chunking and interchangeable embeddings, exact pgvector search, PostgreSQL full-text search, and verified evidence quotes. Private resume/JD inputs stay in owner-scoped personalization. The configuration and measured starter benchmark are documented separately. The architecture targets below include later evaluation and scaling work. [Phase 5 implementation](RAG.md)
+
 Curators ingest licensed technical documentation, question rubrics and approved learning resources with source URL, license, publication date and review date. No automatic public-web ingestion. Private resume/JD chunks are a separate personalization scope and are never technical truth or shared training data.
 
 Pipeline: validate source -> normalize -> heading-aware chunks (initial target 500 tokens, overlap 75) -> immutable source/chunk IDs and location offsets -> local embedding -> searchable publication. Use a pinned sentence-transformers model revision with a reviewed model card; initial candidate `all-MiniLM-L6-v2` (384 dimensions), subject to domain retrieval benchmarks. Each embedding profile has model, revision, dimension and normalization; queries and vectors must match that profile.

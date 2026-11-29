@@ -38,12 +38,12 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def post_json(url, headers, payload):
+def post_json(url, headers, payload, *, timeout=15):
     request = Request(
         url, json.dumps(payload).encode(), {"Content-Type": "application/json", **headers}
     )
     try:
-        with build_opener(NoRedirect()).open(request, timeout=15) as response:
+        with build_opener(NoRedirect()).open(request, timeout=timeout) as response:
             raw = response.read(512_001)
             if len(raw) > 512_000:
                 raise AnalysisError("INVALID_AI_RESPONSE")

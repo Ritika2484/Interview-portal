@@ -86,13 +86,13 @@ def provider_payload(
     return payload
 
 
-def token_reservation(schema, system, payload):
+def token_reservation(schema, system, payload, *, extra_bytes=0):
     document_bytes = len(json.dumps(payload, ensure_ascii=False).encode())
     if document_bytes > HOSTED_INPUT_BYTES:
         return None
     # Conservatively reserve one token per UTF-8 byte plus framing and the full output cap.
     schema_bytes = len(json.dumps(schema.model_json_schema()).encode())
-    return document_bytes + schema_bytes + len(system.encode()) + 256 + OUTPUT_LIMIT
+    return document_bytes + extra_bytes + schema_bytes + len(system.encode()) + 256 + OUTPUT_LIMIT
 
 
 ANGLES = {

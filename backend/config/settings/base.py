@@ -159,6 +159,9 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "InterviewStatusEnum": "apps.interviews.models.SessionStatus",
         "ExperienceDifficultyEnum": "apps.interviews.models.Difficulty",
+        "KnowledgeTopicEnum": "apps.knowledge.models.Topic",
+        "KnowledgeSourceKindEnum": "apps.knowledge.models.SourceKind",
+        "DeletionRequestKindEnum": ["account", "personal_data"],
         "AnalysisStatusEnum": [
             ("pending", "Pending"),
             ("processing", "Processing"),
@@ -192,6 +195,7 @@ CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {"socket_timeout": 3}
 CELERY_RESULT_EXPIRES = 3600
 CELERY_WORKER_HIJACK_ROOT_LOGGER = False
 CELERY_BEAT_SCHEDULE = {
+    "dispatch-knowledge": {"task": "apps.knowledge.tasks.dispatch_knowledge", "schedule": 10.0},
     "dispatch-interviews": {"task": "apps.interviews.tasks.dispatch_interviews", "schedule": 5.0},
     "dispatch-analysis": {"task": "apps.ai_services.tasks.dispatch_analyses", "schedule": 10.0},
     "auth-email-outbox": {"task": "apps.accounts.tasks.process_auth_emails", "schedule": 10.0},
@@ -222,6 +226,13 @@ ANALYSIS_MODEL = env("ANALYSIS_MODEL", default="")
 OPENAI_API_KEY = env("OPENAI_API_KEY", default="")
 GEMINI_API_KEY = env("GEMINI_API_KEY", default="")
 ANALYSIS_USD_PER_MILLION = env("ANALYSIS_USD_PER_MILLION", default="")
+RAG_EMBEDDING_PROVIDER = env("RAG_EMBEDDING_PROVIDER", default="local")
+RAG_EMBEDDING_MODEL = env("RAG_EMBEDDING_MODEL", default="text-embedding-3-small")
+RAG_CHUNK_TOKENS = env.int("RAG_CHUNK_TOKENS", default=1200)
+RAG_CHUNK_OVERLAP = env.int("RAG_CHUNK_OVERLAP", default=160)
+RAG_CONTEXT_TOKENS = env.int("RAG_CONTEXT_TOKENS", default=1600)
+RAG_SEMANTIC_MIN_SIMILARITY = env.float("RAG_SEMANTIC_MIN_SIMILARITY", default=0.30)
+RAG_RERANK = env.bool("RAG_RERANK", default=False)
 
 LOGGING = {
     "version": 1,

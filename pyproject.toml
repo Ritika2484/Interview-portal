@@ -14,7 +14,7 @@ select = ["E", "F", "I", "UP", "B", "DJ"]
 DJANGO_SETTINGS_MODULE = "config.settings.testing"
 pythonpath = ["backend"]
 testpaths = ["backend/tests"]
-addopts = "--strict-markers --strict-config -ra"
+addopts = "--strict-markers --strict-config -ra -p no:langsmith_plugin"
 markers = ["integration: requires live Redis and a Celery worker in addition to PostgreSQL"]
 filterwarnings = ["error", "ignore:.*pkg_resources.*:DeprecationWarning"]
 

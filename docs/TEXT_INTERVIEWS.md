@@ -15,6 +15,8 @@ Compose applies migrations and starts the scheduler. Open [Swagger on port 8001]
 
 For hosted generation and assessment, configure `ANALYSIS_PROVIDER`, `ANALYSIS_MODEL`, and the corresponding key as described in the [provider setup](RESUME_JOB_ANALYSIS.md#run-and-configure). Set `allow_external_ai: true` at creation to consent to sending selected context and answer text. Missing hosted configuration returns `503 AI_NOT_CONFIGURED`. Local mode is the default.
 
+For technical and system design interviews, Phase 5 supports an optional `knowledge_topic` and filters reviewed sources by topic and difficulty. Terminal history includes question provenance, technical assessment citations, and learning resources. Technical scoring abstains when the worker cannot verify a source quote. [Corpus setup and a grounded interview example](RAG.md)
+
 ## Complete sample workflow
 
 1. For personalization, upload and analyze a resume and create a job description. Open the completed resume and save an approved set of findings using its review endpoint. Include a `projects` finding if you plan to select `project_based`. Note both resource IDs. Technical, behavioral, HR, and system design also support role-only practice. [Upload, review and job description examples](RESUME_JOB_ANALYSIS.md#api-examples)

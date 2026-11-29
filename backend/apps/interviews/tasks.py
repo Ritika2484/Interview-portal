@@ -11,7 +11,16 @@ from django.utils import timezone
 from pydantic import BaseModel
 
 from apps.ai_services.providers import AnalysisError, structured_output
+from apps.knowledge.retrieval import verified_citations
 
+from .grounding import (
+    ASSESSMENT_RULE,
+    EVIDENCE_RULE,
+    RAG_BYTES,
+    TECHNICAL_TYPES,
+    GroundedAssessment,
+    evidence_for,
+)
 from .intelligence import (
     ASSESSMENT_SYSTEM,
     OUTPUT_LIMIT,
@@ -128,9 +137,15 @@ def claim_work(session_id):
         finish(session, runtime, SessionStatus.COMPLETED, "question_limit", now)
         return None
     stage = "assessment" if assessment else "question"
+    technical = configuration.interview_type in TECHNICAL_TYPES
     schema, system = (
         (AssessmentOutput, ASSESSMENT_SYSTEM) if assessment else (QuestionOutput, QUESTION_SYSTEM)
     )
+    if technical:
+        if assessment:
+            schema, system = GroundedAssessment, system + ASSESSMENT_RULE
+        else:
+            system += EVIDENCE_RULE
     follow_up = bool(
         not assessment
         and question
@@ -146,7 +161,9 @@ def claim_work(session_id):
         previous=previous,
         follow_up=follow_up,
     )
-    reservation = token_reservation(schema, system, payload)
+    reservation = token_reservation(
+        schema, system, payload, extra_bytes=RAG_BYTES if technical else 0
+    )
     call_provider = False
     reason = "local_mode"
     if configuration.provider != "local":
@@ -181,13 +198,18 @@ def claim_work(session_id):
 def decide(work, usage):
     result = None
     reason = work.fallback_reason
-    if work.call_provider:
+    technical = work.configuration.interview_type in TECHNICAL_TYPES
+    ground = evidence_for(work) if technical else None
+    context = ground.context if ground else []
+    assessment = work.stage == "assessment"
+    if work.call_provider and not (technical and assessment and not context):
+        payload = {**work.payload, "shared_evidence": context} if context else work.payload
         try:
             result = structured_output(
                 work.configuration.provider,
                 work.configuration.provider_model,
                 work.schema,
-                work.payload,
+                payload,
                 usage.append,
                 system=work.system,
                 max_output_tokens=OUTPUT_LIMIT,
@@ -196,13 +218,47 @@ def decide(work, usage):
             reason = str(exc)
         except SoftTimeLimitExceeded:
             reason = "AI_PROVIDER_TIMEOUT"
-    if work.stage == "assessment":
+    if assessment:
+        citation_fields = {
+            "evidence_status": "insufficient_evidence" if technical else "not_applicable",
+            "citations": [],
+            "learning_resources": ground.resources() if ground else [],
+        }
         if result:
-            feedback = safe_text(result["feedback"])
-            if feedback:
-                return {**result, "feedback": feedback, "source": "ai", "reason": ""}, ""
-            reason = "UNSAFE_AI_RESPONSE"
-        return local_assessment(work.answer.text, reason), reason
+            citations = (
+                verified_citations(result["citations"], context, ground.hits)
+                if ground and not result["insufficient_evidence"] and result["score"] is not None
+                else []
+            )
+            feedback = (
+                "Compare your reasoning with the cited evidence and explain one concrete step."
+                if technical
+                else safe_text(result["feedback"])
+            )
+            if feedback and not PRIVATE_MATERIAL.search(feedback) and (not technical or citations):
+                if citations:
+                    citation_fields.update(evidence_status="grounded", citations=citations)
+                return {
+                    **citation_fields,
+                    "score": result["score"],
+                    "feedback": feedback,
+                    "needs_detail": result["needs_detail"],
+                    "source": "ai",
+                    "reason": "",
+                }, ""
+            if not technical:
+                reason = "UNSAFE_AI_RESPONSE"
+        fallback = local_assessment(work.answer.text, reason)
+        if technical:
+            fallback["feedback"] = (
+                "Insufficient verified evidence to score technical accuracy. "
+                + (fallback["feedback"])
+            )
+        return {**fallback, **citation_fields}, reason
+    included = {item["id"] for item in context}
+    citations = (
+        [hit.citation() for hit in ground.hits if str(hit.chunk.id) in included] if ground else []
+    )
     if result:
         prompt = safe_text(result["prompt"], 700)
         if (
@@ -212,12 +268,17 @@ def decide(work, usage):
             and not PRIVATE_MATERIAL.search(prompt)
             and not redundant(prompt, work.previous)
         ):
-            return (prompt, work.follow_up, "ai"), ""
+            return (prompt, work.follow_up, "ai", citations), ""
         reason = "UNUSABLE_AI_QUESTION"
     prompt, follow_up = local_question(
         work.configuration, work.position, work.previous, work.follow_up
     )
-    return (prompt, follow_up, "local"), reason
+    if ground and citations and not follow_up:
+        instruction = prompt.split("?")[-1].strip()
+        grounded = f"How would you apply {ground.focus} to a problem in this role? {instruction}"
+        if not redundant(grounded, work.previous):
+            return (grounded, False, "local", citations), reason
+    return (prompt, follow_up, "local", []), reason
 
 
 @transaction.atomic
@@ -243,7 +304,7 @@ def commit_result(session_id, work, result, reason, usage):
             finish(session, runtime, SessionStatus.COMPLETED, "question_limit", now)
             return
     else:
-        prompt, follow_up, source = result
+        prompt, follow_up, source, citations = result
         InterviewQuestion.objects.create(
             session=session,
             position=work.position,
@@ -251,6 +312,7 @@ def commit_result(session_id, work, result, reason, usage):
             digest=question_digest(prompt),
             follow_up_to=work.question if follow_up else None,
             source=source,
+            citations=citations,
         )
         runtime.needs_work = False
     runtime.save()

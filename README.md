@@ -1,6 +1,8 @@
 # AI Interview Preparation Platform
 
-**Status:** Backend foundation, authentication, resume and job analysis, text mock interviews, and Phase 5 retrieval-augmented generation are implemented.
+**Status:** Backend foundation, authentication, resume and job analysis, text mock interviews, retrieval-augmented generation, and Phase 6 answer feedback are implemented.
+
+Phase 6 adds versioned rubrics, deterministic weighted scores, verifiable answer excerpts and knowledge citations, and recurring session feedback. [Feedback APIs, configuration, and benchmark](docs/FEEDBACK.md)
 
 Phase 5 adds a reviewed technical corpus, background indexing, PostgreSQL full-text and pgvector retrieval, and source-linked technical interview feedback. [Seed the corpus, run an interview, and reproduce the retrieval benchmark](docs/RAG.md).
 

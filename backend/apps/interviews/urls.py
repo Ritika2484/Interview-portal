@@ -1,5 +1,7 @@
 from django.urls import path
 
+from apps.feedback.api import QuestionFeedback, SessionFeedback
+
 from . import api
 
 urlpatterns = [
@@ -16,4 +18,10 @@ urlpatterns = [
     ),
     path("<uuid:pk>/history/", api.SessionHistory.as_view(), name="interview-history"),
     path("<uuid:pk>/summary/", api.SessionSummary.as_view(), name="interview-summary"),
+    path("<uuid:pk>/feedback/", SessionFeedback.as_view(), name="session-feedback"),
+    path(
+        "<uuid:pk>/questions/<uuid:question_id>/feedback/",
+        QuestionFeedback.as_view(),
+        name="question-feedback",
+    ),
 ]

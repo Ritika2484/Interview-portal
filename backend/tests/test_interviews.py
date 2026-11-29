@@ -330,8 +330,8 @@ def test_hosted_generation_assessment_redaction_and_duplicate_fallback(
     )
     calls = []
 
-    def respond(model, document, schema, *, system, max_output_tokens):
-        assert model == "test-model" and max_output_tokens == 512 and system
+    def respond(model, document, schema, *, system, max_output_tokens, timeout=15):
+        assert model == "test-model" and system
         assert "Private original" not in document and "Private job body" not in document
         assert (
             str(user.pk) not in document
@@ -340,13 +340,21 @@ def test_hosted_generation_assessment_redaction_and_duplicate_fallback(
         )
         payload = json.loads(document)
         calls.append(payload)
-        if "score" in schema["properties"]:
+        if "ratings" in schema["properties"]:
+            assert max_output_tokens == 1500 and timeout == 8
             result = {
-                "score": 70,
-                "feedback": "Give a more specific outcome.",
-                "needs_detail": True,
+                "ratings": [
+                    {
+                        "key": item["key"],
+                        "value": 2 if item["key"] == "relevance" else 3,
+                        "answer_quote": "migration" if len(calls) == 2 else "I timed each stage",
+                    }
+                    for item in payload["rubric"]["criteria"]
+                ],
+                "findings": [],
             }
         else:
+            assert max_output_tokens == 512
             assert any(item["value"] == "PostgreSQL" for item in payload["job"])
             result = {"prompt": "How would you make a PostgreSQL schema safe to migrate?"}
         return providers.Completion(json.dumps(result), 100, 25)
@@ -373,7 +381,7 @@ def test_hosted_generation_assessment_redaction_and_duplicate_fallback(
     )
     process_interview.run(session_id)
     summary = get(client, session_id, "summary/")
-    assert summary["ai_scored_count"] == 2 and summary["average_ai_score"] == 70
+    assert summary["ai_scored_count"] == 1 and summary["average_ai_score"] == 70
     state = InterviewState.objects.get(session_id=session_id)
     assert 0 < state.reserved_tokens <= 24000
     assert len(state.provider_usage) == 4

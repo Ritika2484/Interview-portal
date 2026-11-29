@@ -123,7 +123,8 @@ def test_provider_adapters_build_tool_free_structured_requests(provider, setting
     settings.ANALYSIS_USD_PER_MILLION = "2,8"
     returned = '{"items": [{"category":"required_skills","value":"Python","quote":"Python"}]}'
 
-    def respond(url, headers, payload):
+    def respond(url, headers, payload, *, timeout):
+        assert timeout == 15
         assert len(headers) == 1
         assert "tools" not in payload
         if provider == "openai":

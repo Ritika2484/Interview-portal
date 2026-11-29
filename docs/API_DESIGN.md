@@ -1,5 +1,7 @@
 # REST API design
 
+Phase 6 adds owner-only session feedback and per-question feedback after an interview ends. The existing history and summary endpoints remain available. [Feedback JSON contracts and examples](FEEDBACK.md#feedback-apis)
+
 Phase 5 adds administrator knowledge ingestion and revision management under `/api/v1/admin/knowledge/documents/`, plus technical evidence and resource fields in terminal interview history. [Implemented RAG contracts and examples](RAG.md#administrative-ingestion)
 
 The current API supports health, authentication, owner profiles, data deletion, resume and job analysis, and text mock interviews. The base path is `/api/v1/`. Requests use JSON over HTTPS except multipart document uploads. IDs are UUIDs and timestamps use UTC ISO-8601. The base authentication method is a session cookie. Swagger is available in development and testing. [Authentication API](AUTHENTICATION.md) · [Resume and job analysis API](RESUME_JOB_ANALYSIS.md) · [Text interview API](TEXT_INTERVIEWS.md)

@@ -1,5 +1,7 @@
 # Phase 5 retrieval-augmented generation
 
+Phase 6 uses the retrieval pipeline with versioned rubrics. A technical dimension requires its own verified citation, and an aggregate score requires all dimensions to be assessable. [Current feedback and scoring contract](FEEDBACK.md)
+
 Phase 5 indexes approved shared technical material and supplies evidence to technical and system design interviews. The starter catalog contains 18 original entries across Python, Django, SQL, data structures, algorithms, REST APIs, operating systems, networking, and system design. It includes technical notes, interview questions, reference answers, and educational material. The original seed text is available under CC0-1.0. Related reading links point to external references. The indexer never fetches those URLs. [Starter catalog](../backend/apps/knowledge/corpus/seed.json) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 ## Run and verify in PowerShell

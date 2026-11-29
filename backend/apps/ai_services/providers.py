@@ -59,7 +59,7 @@ def post_json(url, headers, payload, *, timeout=15):
         raise AnalysisError("INVALID_AI_RESPONSE") from None
 
 
-def openai(model, document, schema, *, system=SYSTEM, max_output_tokens=3200):
+def openai(model, document, schema, *, system=SYSTEM, max_output_tokens=3200, timeout=15):
     key = settings.OPENAI_API_KEY
     if not key:
         raise AnalysisError("AI_NOT_CONFIGURED")
@@ -79,6 +79,7 @@ def openai(model, document, schema, *, system=SYSTEM, max_output_tokens=3200):
             },
             "max_completion_tokens": max_output_tokens,
         },
+        timeout=timeout,
     )
     usage = data.get("usage") or {}
     choice = data["choices"][0]
@@ -89,7 +90,7 @@ def openai(model, document, schema, *, system=SYSTEM, max_output_tokens=3200):
     )
 
 
-def gemini(model, document, schema, *, system=SYSTEM, max_output_tokens=3200):
+def gemini(model, document, schema, *, system=SYSTEM, max_output_tokens=3200, timeout=15):
     if not settings.GEMINI_API_KEY or not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", model):
         raise AnalysisError("AI_NOT_CONFIGURED")
     data = post_json(
@@ -104,6 +105,7 @@ def gemini(model, document, schema, *, system=SYSTEM, max_output_tokens=3200):
                 "maxOutputTokens": max_output_tokens,
             },
         },
+        timeout=timeout,
     )
     usage = data.get("usageMetadata") or {}
     candidate = (data.get("candidates") or [{}])[0]

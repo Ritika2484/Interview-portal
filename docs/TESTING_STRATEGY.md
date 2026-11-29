@@ -39,6 +39,8 @@ Every gate failure becomes a tracked defect or explicitly narrowed supported sco
 
 ## AI, NLP and retrieval evaluation
 
+Phase 6 ships a 25-case synthetic evaluation benchmark and independently reviewable scoring packet. Fixture replay validates application behavior. Human agreement and live-model consistency require reviewed labels and a configured provider. [Phase 6 benchmark and commands](FEEDBACK.md#benchmark-and-review)
+
 Phase 5 ships a reproducible 26-query starter benchmark and PostgreSQL-backed tests for permissions, source retirement, duplicate ingestion, embedding failures and technical abstention. The held-out pilot gate below requires a separate, larger dataset. [Measured results and reproduction commands](RAG.md#retrieval-evaluation)
 
 Create a versioned gold dataset before tuning: minimum 100 synthetic/consented resumes, 50 JDs, 100 technical retrieval queries, 200 question/answer pairs distributed across all four tracks and difficulty bands, plus 50 adversarial/insufficient-evidence cases. Assign splits at source/person/template level, not chunk level, to avoid leakage: 60% development, 20% validation, 20% frozen test. Expand frozen sets if category counts are too small for confidence; report uncertainty/sample size rather than overclaiming. Two domain reviewers independently score at least 50 answers, adjudicating disagreements to form anchors.

@@ -1,3 +1,4 @@
+import json
 import logging
 import uuid
 from dataclasses import dataclass
@@ -11,22 +12,21 @@ from django.utils import timezone
 from pydantic import BaseModel
 
 from apps.ai_services.providers import AnalysisError, structured_output
-from apps.knowledge.retrieval import verified_citations
+from apps.feedback import evaluator
+from apps.feedback.evaluator import InvalidEvidence, Outcome, RubricOutput
+from apps.feedback.models import AnswerEvaluation
+from apps.feedback.rubrics import make_rubric
 
 from .grounding import (
-    ASSESSMENT_RULE,
     EVIDENCE_RULE,
     RAG_BYTES,
     TECHNICAL_TYPES,
-    GroundedAssessment,
     evidence_for,
 )
 from .intelligence import (
-    ASSESSMENT_SYSTEM,
     OUTPUT_LIMIT,
     PRIVATE_MATERIAL,
     QUESTION_SYSTEM,
-    AssessmentOutput,
     QuestionOutput,
     local_assessment,
     local_question,
@@ -71,6 +71,8 @@ class Work:
     payload: dict
     call_provider: bool
     fallback_reason: str
+    rubric: dict
+    retry_reservation: int
 
 
 @shared_task(ignore_result=True)
@@ -138,14 +140,16 @@ def claim_work(session_id):
         return None
     stage = "assessment" if assessment else "question"
     technical = configuration.interview_type in TECHNICAL_TYPES
-    schema, system = (
-        (AssessmentOutput, ASSESSMENT_SYSTEM) if assessment else (QuestionOutput, QUESTION_SYSTEM)
-    )
-    if technical:
-        if assessment:
-            schema, system = GroundedAssessment, system + ASSESSMENT_RULE
-        else:
-            system += EVIDENCE_RULE
+    rubric = {}
+    schema, system = QuestionOutput, QUESTION_SYSTEM + (EVIDENCE_RULE if technical else "")
+    if assessment:
+        schema, system = RubricOutput, evaluator.SYSTEM
+        rubric = configuration.evaluation_rubric or make_rubric(
+            configuration.interview_type, use_config=False
+        )
+        if not configuration.evaluation_rubric:
+            configuration.evaluation_rubric = rubric
+            configuration.save(update_fields=["evaluation_rubric", "updated_at"])
     follow_up = bool(
         not assessment
         and question
@@ -161,13 +165,26 @@ def claim_work(session_id):
         previous=previous,
         follow_up=follow_up,
     )
+    extra = RAG_BYTES if technical else 0
+    if assessment:
+        rubric_data = evaluator.rubric_payload(rubric)
+        extra += len(json.dumps({"rubric": rubric_data}, ensure_ascii=False).encode()) + 2
     reservation = token_reservation(
-        schema, system, payload, extra_bytes=RAG_BYTES if technical else 0
+        schema,
+        system,
+        payload,
+        extra_bytes=extra,
+        output_limit=evaluator.OUTPUT_LIMIT if assessment else OUTPUT_LIMIT,
     )
+    if assessment:
+        payload["rubric"] = rubric_data
     call_provider = False
+    retry_reservation = 0
     reason = "local_mode"
     if configuration.provider != "local":
-        if reservation is None:
+        if assessment and not payload["answer"]:
+            reason = "no_usable_answer"
+        elif reservation is None:
             reason = "input_limit"
         elif runtime.reserved_tokens + reservation > configuration.token_budget:
             reason = "token_budget"
@@ -175,6 +192,9 @@ def claim_work(session_id):
             call_provider = True
             reason = ""
             runtime.reserved_tokens += reservation
+            if assessment and runtime.reserved_tokens + reservation <= configuration.token_budget:
+                retry_reservation = reservation
+                runtime.reserved_tokens += retry_reservation
     runtime.lease_id = uuid.uuid4()
     runtime.lease_until = now + timedelta(seconds=60)
     runtime.save()
@@ -192,6 +212,8 @@ def claim_work(session_id):
         payload,
         call_provider,
         reason,
+        rubric,
+        retry_reservation,
     )
 
 
@@ -212,49 +234,27 @@ def decide(work, usage):
                 payload,
                 usage.append,
                 system=work.system,
-                max_output_tokens=OUTPUT_LIMIT,
+                **(
+                    {
+                        "max_output_tokens": evaluator.OUTPUT_LIMIT,
+                        "attempts": 2 if work.retry_reservation else 1,
+                        "timeout": 8,
+                    }
+                    if assessment
+                    else {"max_output_tokens": OUTPUT_LIMIT}
+                ),
             )
         except AnalysisError as exc:
             reason = str(exc)
         except SoftTimeLimitExceeded:
             reason = "AI_PROVIDER_TIMEOUT"
     if assessment:
-        citation_fields = {
-            "evidence_status": "insufficient_evidence" if technical else "not_applicable",
-            "citations": [],
-            "learning_resources": ground.resources() if ground else [],
-        }
-        if result:
-            citations = (
-                verified_citations(result["citations"], context, ground.hits)
-                if ground and not result["insufficient_evidence"] and result["score"] is not None
-                else []
-            )
-            feedback = (
-                "Compare your reasoning with the cited evidence and explain one concrete step."
-                if technical
-                else safe_text(result["feedback"])
-            )
-            if feedback and not PRIVATE_MATERIAL.search(feedback) and (not technical or citations):
-                if citations:
-                    citation_fields.update(evidence_status="grounded", citations=citations)
-                return {
-                    **citation_fields,
-                    "score": result["score"],
-                    "feedback": feedback,
-                    "needs_detail": result["needs_detail"],
-                    "source": "ai",
-                    "reason": "",
-                }, ""
-            if not technical:
-                reason = "UNSAFE_AI_RESPONSE"
-        fallback = local_assessment(work.answer.text, reason)
-        if technical:
-            fallback["feedback"] = (
-                "Insufficient verified evidence to score technical accuracy. "
-                + (fallback["feedback"])
-            )
-        return {**fallback, **citation_fields}, reason
+        args = (work.rubric, work.answer.text, work.payload["answer"], ground)
+        try:
+            return evaluator.evaluate_result(result, *args, reason=reason), reason
+        except InvalidEvidence as exc:
+            reason = str(exc)
+            return evaluator.evaluate_result(None, *args, reason=reason), reason
     included = {item["id"] for item in context}
     citations = (
         [hit.citation() for hit in ground.hits if str(hit.chunk.id) in included] if ground else []
@@ -290,7 +290,7 @@ def commit_result(session_id, work, result, reason, usage):
     if runtime.lease_id != work.lease:
         return
     runtime.provider_usage = [*runtime.provider_usage, *usage]
-    if reason and reason not in {"local_mode", "token_budget", "input_limit"}:
+    if reason and reason not in {"local_mode", "token_budget", "input_limit", "no_usable_answer"}:
         runtime.last_provider_error = reason
     if expired(session, runtime, now):
         finish(session, runtime, SessionStatus.COMPLETED, "time_limit", now)
@@ -298,7 +298,9 @@ def commit_result(session_id, work, result, reason, usage):
     runtime.lease_id = runtime.lease_until = runtime.dispatch_after = None
     runtime.interrupted_attempts = 0
     if work.stage == "assessment":
-        work.answer.assessment = result
+        if work.retry_reservation and len(usage) < 2:
+            runtime.reserved_tokens -= work.retry_reservation
+        save_evaluation(work, result, reason, usage)
         work.answer.save(update_fields=["assessment", "updated_at"])
         if work.question.position == work.configuration.question_count:
             finish(session, runtime, SessionStatus.COMPLETED, "question_limit", now)
@@ -316,6 +318,43 @@ def commit_result(session_id, work, result, reason, usage):
         )
         runtime.needs_work = False
     runtime.save()
+
+
+def save_evaluation(work, outcome: Outcome, reason, usage):
+    configuration = work.configuration
+    result = outcome.result
+    AnswerEvaluation.objects.create(
+        answer=work.answer,
+        rubric=work.rubric,
+        prompt_version=evaluator.PROMPT_VERSION,
+        provider=configuration.provider,
+        model_identifier=configuration.provider_model or "local-coaching-v1",
+        status=outcome.status,
+        aggregate_score=outcome.score,
+        retrieved_sources=outcome.retrieved_sources,
+        result=result,
+        attempts=usage,
+    )
+    technical = configuration.interview_type in TECHNICAL_TYPES
+    score = round(outcome.score) if outcome.score is not None else None
+    fallback = local_assessment(work.answer.text, reason)
+    feedback = result["suggestions"][0] if result["suggestions"] else fallback["feedback"]
+    if technical and score is None:
+        feedback = "Insufficient verified evidence to score technical accuracy. " + feedback
+    work.answer.assessment = {
+        **fallback,
+        "score": score,
+        "source": "ai" if score is not None else "local",
+        "feedback": feedback,
+        "needs_detail": result["needs_detail"],
+        "evidence_status": (
+            ("grounded" if score is not None else "insufficient_evidence")
+            if technical
+            else "not_applicable"
+        ),
+        "citations": result["citations"],
+        "learning_resources": result["learning_resources"],
+    }
 
 
 @shared_task(ignore_result=True, acks_late=True, soft_time_limit=30, time_limit=45)

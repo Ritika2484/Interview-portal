@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.accounts.errors import AccountError
 from apps.accounts.services import locked_session_user
+from apps.feedback.rubrics import make_rubric
 from apps.jobs.models import JobDescription
 from apps.resumes.models import Resume
 
@@ -102,6 +103,7 @@ def create_session(request, data):
         resume_revision=resume.revision if resume else None,
         provider=provider,
         provider_model=model_name,
+        evaluation_rubric=make_rubric(data["interview_type"]),
         context={
             "resume": selected_context(
                 resume.corrections,

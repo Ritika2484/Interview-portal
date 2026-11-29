@@ -1,9 +1,12 @@
 """Shared configuration. Secrets and infrastructure have no production fallback."""
 
+import json
 from pathlib import Path
 
 import environ
 from django.core.exceptions import ImproperlyConfigured
+
+from apps.feedback.rubrics import validate_weights
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 PROJECT_ROOT = BASE_DIR.parent
@@ -233,6 +236,12 @@ RAG_CHUNK_OVERLAP = env.int("RAG_CHUNK_OVERLAP", default=160)
 RAG_CONTEXT_TOKENS = env.int("RAG_CONTEXT_TOKENS", default=1600)
 RAG_SEMANTIC_MIN_SIMILARITY = env.float("RAG_SEMANTIC_MIN_SIMILARITY", default=0.30)
 RAG_RERANK = env.bool("RAG_RERANK", default=False)
+try:
+    FEEDBACK_RUBRIC_WEIGHTS = validate_weights(
+        json.loads(env("FEEDBACK_RUBRIC_WEIGHTS", default="{}"))
+    )
+except json.JSONDecodeError as exc:
+    raise ImproperlyConfigured("Invalid FEEDBACK_RUBRIC_WEIGHTS JSON.") from exc
 
 LOGGING = {
     "version": 1,

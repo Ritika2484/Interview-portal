@@ -1,5 +1,7 @@
 # Phase 4 text mock interviews
 
+Use the Phase 6 feedback endpoints after finishing a session to see rubric scores, supporting excerpts, practice suggestions and recurring themes. [Feedback workflow](FEEDBACK.md)
+
 Verified candidates can practice technical, behavioral, HR, resume-based, project-based, and system design interviews at beginner, intermediate, or advanced difficulty. Django manages the session and Celery generates or assesses one turn at a time. Local questions and coaching work without provider credentials.
 
 ## Start the API and worker
@@ -68,7 +70,7 @@ Foreign resources return **404**. Invalid transitions, late answers, and answers
 
 The six models store the session, configuration, execution state, questions, one answer per question, and terminal summary. The configuration snapshots a bounded selection of reviewed resume and completed job findings. Changing the source leaves existing interviews based on the selected revision. Deleting either source erases its linked interviews to remove the snapshots. Account and personal-data deletion also erase interview history.
 
-Each session supports **1–20 questions**, **1–60 active minutes**, and a hosted reservation budget of **0–48,000 tokens**. The default budget is 24,000. Each provider call reserves a conservative estimate for the input, schema and maximum 512 output tokens before dispatch. Reservations count even for unsuccessful or interrupted calls. The engine switches to local questions and coaching when the remaining budget cannot cover the next call. The question and time limits still apply. Provider usage records are separate from reservation estimates. Free text can include personal information after filtering, so use synthetic material when testing a hosted provider.
+Each session supports **1–20 questions**, **1–60 active minutes**, and a hosted reservation budget of **0–48,000 tokens**. The default budget is 24,000. The worker reserves a conservative allowance for input, schema, and up to 512 output tokens for question generation or 1,500 for rubric evaluation. Reservations count for unsuccessful or interrupted calls. An unused, reserved evaluation retry is released when the turn commits. The engine switches to local questions and coaching when the remaining budget cannot cover the next call. The question and time limits still apply. Provider usage records are separate from reservation estimates. Free text can include personal information after filtering, so use synthetic material when testing a hosted provider.
 
 Answers commit before workers assess them. Database locks, uniqueness constraints and worker claims prevent duplicate advancement. The engine checks hosted questions for near-duplicates and uses a local question if needed. Assessment output is preliminary practice feedback. Local coaching uses observable answer detail and assigns no score. Question APIs expose the prompt and turn metadata. Private prompts and scoring instructions stay server-side.
 

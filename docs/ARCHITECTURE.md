@@ -94,6 +94,8 @@ React uses route-level features, generated OpenAPI types, TanStack Query for ser
 
 ## RAG and evaluation
 
+Phase 6 stores a versioned rubric snapshot and one validated evaluation per answer. The implemented aggregate requires all dimensions to be assessable. Owner-only terminal feedback APIs expose evidence, practice suggestions, and recurring session patterns. [Phase 6 implementation](FEEDBACK.md)
+
 Phase 5 implements a shared-only corpus with LangChain chunking and interchangeable embeddings, exact pgvector search, PostgreSQL full-text search, and verified evidence quotes. Private resume/JD inputs stay in owner-scoped personalization. The configuration and measured starter benchmark are documented separately. The architecture targets below include later evaluation and scaling work. [Phase 5 implementation](RAG.md)
 
 Curators ingest licensed technical documentation, question rubrics and approved learning resources with source URL, license, publication date and review date. No automatic public-web ingestion. Private resume/JD chunks are a separate personalization scope and are never technical truth or shared training data.

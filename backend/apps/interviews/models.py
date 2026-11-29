@@ -65,6 +65,7 @@ class InterviewConfiguration(TimestampedUUIDModel):
     knowledge_topic = models.CharField(max_length=24, choices=Topic.choices, blank=True)
     resume_revision = models.PositiveIntegerField(null=True)
     context = models.JSONField(default=dict)
+    evaluation_rubric = models.JSONField(default=dict)
 
     class Meta:
         constraints = [

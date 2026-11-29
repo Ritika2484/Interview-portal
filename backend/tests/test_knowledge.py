@@ -310,7 +310,7 @@ def test_heading_chunking_keeps_sections_and_bounds(settings):
 
 
 @pytest.mark.parametrize(
-    "mode", ["grounded", "unknown_id", "fake_quote", "no_knowledge", "abstain"]
+    "mode", ["grounded", "partial", "unknown_id", "fake_quote", "no_knowledge", "abstain"]
 )
 def test_interview_rag_privacy_and_grounded_feedback(
     django_user_model, settings, monkeypatch, mode
@@ -330,17 +330,31 @@ def test_interview_rag_privacy_and_grounded_feedback(
         calls.append(data)
         if "answer" in data:
             item = next(item for item in data["shared_evidence"] if item["id"] == citation_id)
-            claim = {
-                "id": str(uuid.uuid4()) if mode == "unknown_id" else item["id"],
-                "quote": "A fabricated source quotation"
-                if mode == "fake_quote"
-                else item["text"][:45],
-            }
             result = {
-                "score": 72,
-                "needs_detail": True,
-                "citations": [claim],
-                "insufficient_evidence": mode == "abstain",
+                "ratings": [
+                    {
+                        "key": dim["key"],
+                        "value": None if mode == "abstain" else 3,
+                        "answer_quote": "" if mode == "abstain" else "generator pauses",
+                    }
+                    for dim in data["rubric"]["criteria"]
+                ],
+                "findings": [
+                    {
+                        "dimension": dim["key"],
+                        "concept": "generator",
+                        "status": "correct",
+                        "answer_quote": "generator pauses",
+                        "evidence_id": str(uuid.uuid4()) if mode == "unknown_id" else item["id"],
+                        "evidence_quote": "A fabricated generator quotation"
+                        if mode == "fake_quote"
+                        else item["text"][:45],
+                    }
+                    for dim in data["rubric"]["criteria"]
+                    if dim["needs_source"]
+                    and mode != "abstain"
+                    and (mode != "partial" or dim["key"] == "correctness")
+                ],
             }
         else:
             assert "Grader-only detail" not in payload
@@ -360,10 +374,16 @@ def test_interview_rag_privacy_and_grounded_feedback(
     process_interview.run(session)
     data = get(client, session, "history/")[0]
     result = data["assessment"]
+    feedback = client.get(
+        f"/api/v1/interviews/{session}/questions/{question['id']}/feedback/"
+    ).json()
     if mode == "grounded":
-        assert result["score"] == 72 and result["evidence_status"] == "grounded"
+        assert result["score"] == 75 and result["evidence_status"] == "grounded"
         assert result["citations"][0]["current"] and result["citations"][0]["quote"]
         assert result["learning_resources"][0]["key"] == "generator"
+        assert feedback["retrieved_sources"][0]["in_context"]
+        assert feedback["result"]["correct_concepts"][0]["concept"] == "generator"
+        assert feedback["result"]["example_answer"]["citation"]["quote"]
         updated = add(version="2", content=TEXT + " Revised description.")
         assert updated.is_current
         after = get(client, session, "history/")[0]
@@ -371,6 +391,16 @@ def test_interview_rag_privacy_and_grounded_feedback(
         assert after["assessment"]["learning_resources"] == []
         retired = after["assessment"]["citations"][0]
         assert retired["current"] is False and "quote" not in retired
+        historical = client.get(
+            f"/api/v1/interviews/{session}/questions/{question['id']}/feedback/"
+        ).json()
+        example = historical["result"]["example_answer"]["citation"]
+        assert example["current"] is False and "quote" not in example
+        assert "historical_source_unavailable" in historical["result"]["limitations"]
+    elif mode == "partial":
+        assert feedback["status"] == "partial" and feedback["aggregate_score"] is None
+        scores = {item["key"]: item["score"] for item in feedback["result"]["dimensions"]}
+        assert scores["correctness"] == 3 and scores["practice"] is None
     else:
         assert result["score"] is None and result["evidence_status"] == "insufficient_evidence"
         assert not result["citations"]

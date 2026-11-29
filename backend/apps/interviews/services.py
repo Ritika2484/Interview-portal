@@ -22,8 +22,10 @@ from .models import (
     InterviewState,
     InterviewSummary,
     InterviewType,
+    OrchestrationMode,
     SessionStatus,
 )
+from .orchestration.policy import snapshot_policy
 
 TERMINAL = {SessionStatus.COMPLETED, SessionStatus.CANCELLED, SessionStatus.FAILED}
 TRANSITIONS = {
@@ -51,6 +53,8 @@ def selected_context(findings, categories):
 
 @transaction.atomic
 def create_session(request, data):
+    from .orchestration.planning import preferences
+
     owner = locked_session_user(request)
     data = data.copy()
     resume_id = data.pop("resume_id", None)
@@ -92,6 +96,7 @@ def create_session(request, data):
         or not {"openai": settings.OPENAI_API_KEY, "gemini": settings.GEMINI_API_KEY}.get(provider)
     ):
         raise AccountError("Hosted interviews are unavailable.", "AI_NOT_CONFIGURED", 503)
+    adaptive = data.get("orchestration") == OrchestrationMode.LANGGRAPH
     session = InterviewSession.objects.create(owner=owner, resume=resume, job_description=job)
     resume_categories = (
         ("projects", "work_experience")
@@ -104,7 +109,9 @@ def create_session(request, data):
         provider=provider,
         provider_model=model_name,
         evaluation_rubric=make_rubric(data["interview_type"]),
+        orchestration_policy=snapshot_policy() if adaptive else {},
         context={
+            **({"preferences": preferences(getattr(owner, "profile", None))} if adaptive else {}),
             "resume": selected_context(
                 resume.corrections,
                 (
@@ -176,6 +183,11 @@ def finish(session, runtime, status, reason, now):
     runtime.remaining = remaining_time(runtime, now)
     runtime.deadline = runtime.dispatch_after = runtime.lease_id = runtime.lease_until = None
     runtime.needs_work = False
+    runtime.graph_report_pending = (
+        session.configuration.orchestration == OrchestrationMode.LANGGRAPH
+    )
+    if runtime.graph_report_pending:
+        runtime.interrupted_attempts = 0
     runtime.save()
     answers = list(
         InterviewAnswer.objects.filter(question__session=session).values_list(

@@ -16,7 +16,11 @@ pythonpath = ["backend"]
 testpaths = ["backend/tests"]
 addopts = "--strict-markers --strict-config -ra -p no:langsmith_plugin"
 markers = ["integration: requires live Redis and a Celery worker in addition to PostgreSQL"]
-filterwarnings = ["error", "ignore:.*pkg_resources.*:DeprecationWarning"]
+filterwarnings = [
+    "error",
+    "ignore:.*pkg_resources.*:DeprecationWarning",
+    "ignore:.*asyncio.iscoroutinefunction.*:DeprecationWarning:langsmith\\._internal\\._beta_decorator",
+]
 
 [tool.coverage.run]
 source = ["backend/apps", "backend/config"]

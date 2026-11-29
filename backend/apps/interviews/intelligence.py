@@ -151,7 +151,7 @@ AUDIENCES = (
 )
 
 
-def local_question(configuration, position, previous, follow_up=False):
+def local_question(configuration, position, previous, follow_up=False, *, focus=""):
     used = {question_digest(prompt) for prompt in previous}
     if follow_up:
         prompt = (
@@ -180,7 +180,11 @@ def local_question(configuration, position, previous, follow_up=False):
         anchor = safe_text(relevant[0]["value"], 100) if relevant else ""
     for offset in range(20):
         index = (position - 1 + offset) % 20
-        angle = ANGLES[interview_type][index % 5]
+        angle = (
+            focus
+            if focus and (offset == 0 or configuration.knowledge_topic)
+            else (ANGLES[interview_type][index % 5])
+        )
         group = index // 5
         if interview_type == InterviewType.BEHAVIORAL:
             prompt = (
@@ -194,7 +198,7 @@ def local_question(configuration, position, previous, follow_up=False):
         elif interview_type == InterviewType.SYSTEM_DESIGN:
             prompt = f"How would you design the {angle} for {DESIGN_PROBLEMS[group]}?"
         else:
-            reference = f" using {anchor}" if anchor else ""
+            reference = f" using {anchor}" if anchor and not focus else ""
             prompt = (
                 f"As a {role}, how would you approach {angle}{reference} for {SCENARIOS[group]}?"
             )

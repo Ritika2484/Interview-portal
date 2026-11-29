@@ -24,6 +24,7 @@ from .models import (
     InterviewSession,
     InterviewSummary,
     InterviewType,
+    OrchestrationMode,
     SessionStatus,
 )
 
@@ -43,6 +44,9 @@ class SessionInput(StrictSerializer):
         help_text=("Allow the configured provider to receive selected context and answer text."),
     )
     token_budget = serializers.IntegerField(min_value=0, max_value=48000, default=24000)
+    orchestration = serializers.ChoiceField(
+        choices=OrchestrationMode.choices, required=False, default=OrchestrationMode.DETERMINISTIC
+    )
 
 
 class ConfigurationOutput(serializers.ModelSerializer):
@@ -58,13 +62,35 @@ class ConfigurationOutput(serializers.ModelSerializer):
             "token_budget",
             "provider",
             "resume_revision",
+            "orchestration",
         ]
 
 
 class QuestionOutput(serializers.ModelSerializer):
+    planned_topic = serializers.ChoiceField(choices=Topic.choices, read_only=True, required=False)
+    planned_difficulty = serializers.ChoiceField(
+        choices=Difficulty.choices, read_only=True, required=False
+    )
+
     class Meta:
         model = InterviewQuestion
-        fields = ["id", "position", "prompt", "source", "follow_up_to", "created_at"]
+        fields = [
+            "id",
+            "position",
+            "prompt",
+            "source",
+            "follow_up_to",
+            "created_at",
+            "planned_topic",
+            "planned_difficulty",
+        ]
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        for field in ("planned_topic", "planned_difficulty"):
+            if not data.get(field):
+                data.pop(field, None)
+        return data
 
 
 class AnswerInput(StrictSerializer):

@@ -16,6 +16,7 @@ from apps.feedback import evaluator
 from apps.feedback.evaluator import InvalidEvidence, Outcome, RubricOutput
 from apps.feedback.models import AnswerEvaluation
 from apps.feedback.rubrics import make_rubric
+from apps.knowledge.retrieval import topic_terms
 
 from .grounding import (
     EVIDENCE_RULE,
@@ -36,10 +37,19 @@ from .intelligence import (
 )
 from .models import (
     InterviewAnswer,
+    InterviewCheckpoint,
     InterviewConfiguration,
     InterviewQuestion,
     InterviewState,
+    OrchestrationMode,
     SessionStatus,
+)
+from .orchestration.policy import (
+    GRAPH_INPUT_BYTES,
+    PLAN_SYSTEM,
+    observed_cost,
+    operation_key,
+    reserved_cost,
 )
 from .services import (
     TERMINAL,
@@ -73,6 +83,43 @@ class Work:
     fallback_reason: str
     rubric: dict
     retry_reservation: int
+    retry_cost_micros: int = 0
+
+
+def reserve_call(configuration, runtime, stage, payload, reservation, *, resumed):
+    if configuration.provider == "local":
+        return "local_mode", 0, 0
+    if resumed:
+        return "graph_recovery", 0, 0
+    if stage == "assessment" and not payload["answer"]:
+        return "no_usable_answer", 0, 0
+    if reservation is None:
+        return "input_limit", 0, 0
+    if runtime.reserved_tokens + reservation > configuration.token_budget:
+        return "token_budget", 0, 0
+    limit = None
+    cost = 0
+    charged = runtime.reserved_cost_micros
+    if configuration.orchestration == OrchestrationMode.LANGGRAPH:
+        policy = configuration.orchestration_policy
+        limit = policy.get("cost_limit_micros", 0)
+        cost = reserved_cost(policy, reservation)
+        if cost is None:
+            return "graph_unpriced_provider", 0, 0
+        charged = max(charged, observed_cost(policy, runtime.provider_usage))
+        if limit == 0 or charged + cost > limit:
+            return "graph_cost_budget", 0, 0
+    runtime.reserved_tokens += reservation
+    runtime.reserved_cost_micros += cost
+    if (
+        stage == "assessment"
+        and runtime.reserved_tokens + reservation <= configuration.token_budget
+        and (limit is None or charged + 2 * cost <= limit)
+    ):
+        runtime.reserved_tokens += reservation
+        runtime.reserved_cost_micros += cost
+        return "", reservation, cost
+    return "", 0, 0
 
 
 @shared_task(ignore_result=True)
@@ -166,6 +213,10 @@ def claim_work(session_id):
         follow_up=follow_up,
     )
     extra = RAG_BYTES if technical else 0
+    adaptive = configuration.orchestration == OrchestrationMode.LANGGRAPH
+    if adaptive and not assessment:
+        extra += GRAPH_INPUT_BYTES
+        system += PLAN_SYSTEM
     if assessment:
         rubric_data = evaluator.rubric_payload(rubric)
         extra += len(json.dumps({"rubric": rubric_data}, ensure_ascii=False).encode()) + 2
@@ -178,23 +229,17 @@ def claim_work(session_id):
     )
     if assessment:
         payload["rubric"] = rubric_data
-    call_provider = False
-    retry_reservation = 0
-    reason = "local_mode"
-    if configuration.provider != "local":
-        if assessment and not payload["answer"]:
-            reason = "no_usable_answer"
-        elif reservation is None:
-            reason = "input_limit"
-        elif runtime.reserved_tokens + reservation > configuration.token_budget:
-            reason = "token_budget"
-        else:
-            call_provider = True
-            reason = ""
-            runtime.reserved_tokens += reservation
-            if assessment and runtime.reserved_tokens + reservation <= configuration.token_budget:
-                retry_reservation = reservation
-                runtime.reserved_tokens += retry_reservation
+    resumed = (
+        adaptive
+        and InterviewCheckpoint.objects.filter(
+            session=session, operation=operation_key(stage, position, answer)
+        )
+        .filter(Q(effect_started=True) | Q(output__isnull=False))
+        .exists()
+    )
+    reason, retry_reservation, retry_cost = reserve_call(
+        configuration, runtime, stage, payload, reservation, resumed=resumed
+    )
     runtime.lease_id = uuid.uuid4()
     runtime.lease_until = now + timedelta(seconds=60)
     runtime.save()
@@ -210,18 +255,32 @@ def claim_work(session_id):
         schema,
         system,
         payload,
-        call_provider,
+        not reason,
         reason,
         rubric,
         retry_reservation,
+        retry_cost,
     )
 
 
-def decide(work, usage):
+_FRESH = object()
+
+
+def decide(
+    work,
+    usage,
+    *,
+    ground=_FRESH,
+    focus="",
+    follow_up_prompt="",
+    provider_timeout=None,
+    expected_topic=None,
+):
     result = None
     reason = work.fallback_reason
     technical = work.configuration.interview_type in TECHNICAL_TYPES
-    ground = evidence_for(work) if technical else None
+    if ground is _FRESH:
+        ground = evidence_for(work) if technical else None
     context = ground.context if ground else []
     assessment = work.stage == "assessment"
     if work.call_provider and not (technical and assessment and not context):
@@ -238,10 +297,13 @@ def decide(work, usage):
                     {
                         "max_output_tokens": evaluator.OUTPUT_LIMIT,
                         "attempts": 2 if work.retry_reservation else 1,
-                        "timeout": 8,
+                        "timeout": provider_timeout or 8,
                     }
                     if assessment
-                    else {"max_output_tokens": OUTPUT_LIMIT}
+                    else {
+                        "max_output_tokens": OUTPUT_LIMIT,
+                        **({"timeout": provider_timeout} if provider_timeout else {}),
+                    }
                 ),
             )
         except AnalysisError as exc:
@@ -267,11 +329,14 @@ def decide(work, usage):
             and prompt.count("?") == 1
             and not PRIVATE_MATERIAL.search(prompt)
             and not redundant(prompt, work.previous)
+            and (not expected_topic or topic_terms(prompt, expected_topic))
         ):
             return (prompt, work.follow_up, "ai", citations), ""
         reason = "UNUSABLE_AI_QUESTION"
+    if work.follow_up and follow_up_prompt and not redundant(follow_up_prompt, work.previous):
+        return (follow_up_prompt, True, "local", []), reason
     prompt, follow_up = local_question(
-        work.configuration, work.position, work.previous, work.follow_up
+        work.configuration, work.position, work.previous, work.follow_up, focus=focus
     )
     if ground and citations and not follow_up:
         instruction = prompt.split("?")[-1].strip()
@@ -282,7 +347,7 @@ def decide(work, usage):
 
 
 @transaction.atomic
-def commit_result(session_id, work, result, reason, usage):
+def commit_result(session_id, work, result, reason, usage, *, graph=None):
     session = locked_session(session_id)
     if not session or session.status in TERMINAL:
         return
@@ -300,6 +365,7 @@ def commit_result(session_id, work, result, reason, usage):
     if work.stage == "assessment":
         if work.retry_reservation and len(usage) < 2:
             runtime.reserved_tokens -= work.retry_reservation
+            runtime.reserved_cost_micros -= work.retry_cost_micros
         save_evaluation(work, result, reason, usage)
         work.answer.save(update_fields=["assessment", "updated_at"])
         if work.question.position == work.configuration.question_count:
@@ -315,6 +381,8 @@ def commit_result(session_id, work, result, reason, usage):
             follow_up_to=work.question if follow_up else None,
             source=source,
             citations=citations,
+            planned_topic=graph.slot.topic or "" if graph and graph.slot else "",
+            planned_difficulty=graph.difficulty or "" if graph else "",
         )
         runtime.needs_work = False
     runtime.save()
@@ -364,9 +432,29 @@ def process_interview(session_id):
         return
     usage = []
     try:
-        result, reason = decide(work, usage)
+        if work.configuration.orchestration == OrchestrationMode.LANGGRAPH:
+            from .orchestration.workflow import run_turn
+
+            result, reason, graph = run_turn(work, usage)
+        else:
+            result, reason = decide(work, usage)
+            graph = None
     except Exception:
         # A repeated interruption is handled by the lease. Never log prompts or answers.
         logger.error("interview_processing_failed")
         return
-    commit_result(session_id, work, result, reason, usage)
+    commit_result(session_id, work, result, reason, usage, graph=graph)
+
+
+@shared_task(ignore_result=True)
+def dispatch_graph_reports():
+    from .orchestration.reporting import dispatch_reports
+
+    dispatch_reports()
+
+
+@shared_task(ignore_result=True, acks_late=True, soft_time_limit=30, time_limit=45)
+def process_graph_report(session_id):
+    from .orchestration.reporting import process_report
+
+    process_report(session_id)

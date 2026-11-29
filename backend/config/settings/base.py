@@ -7,6 +7,7 @@ import environ
 from django.core.exceptions import ImproperlyConfigured
 
 from apps.feedback.rubrics import validate_weights
+from apps.interviews.orchestration.policy import parse_cap
 from apps.voice.policy import check_settings as check_voice_settings
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -164,6 +165,7 @@ SPECTACULAR_SETTINGS = {
     ),
     "VERSION": "1.0.0",
     "ENUM_NAME_OVERRIDES": {
+        "InterviewOrchestrationEnum": "apps.interviews.models.OrchestrationMode",
         "InterviewStatusEnum": "apps.interviews.models.SessionStatus",
         "ExperienceDifficultyEnum": "apps.interviews.models.Difficulty",
         "KnowledgeTopicEnum": "apps.knowledge.models.Topic",
@@ -202,6 +204,10 @@ CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {"socket_timeout": 3}
 CELERY_RESULT_EXPIRES = 3600
 CELERY_WORKER_HIJACK_ROOT_LOGGER = False
 CELERY_BEAT_SCHEDULE = {
+    "dispatch-graph-reports": {
+        "task": "apps.interviews.tasks.dispatch_graph_reports",
+        "schedule": 10.0,
+    },
     "dispatch-voice": {"task": "apps.voice.tasks.dispatch_recordings", "schedule": 5.0},
     "purge-voice": {"task": "apps.voice.tasks.purge_recordings", "schedule": 60.0},
     "dispatch-knowledge": {"task": "apps.knowledge.tasks.dispatch_knowledge", "schedule": 10.0},
@@ -253,6 +259,7 @@ VOICE_SPEECH_METRICS = env.bool("VOICE_SPEECH_METRICS", default=True)
 check_voice_settings(globals())
 GEMINI_API_KEY = env("GEMINI_API_KEY", default="")
 ANALYSIS_USD_PER_MILLION = env("ANALYSIS_USD_PER_MILLION", default="")
+INTERVIEW_GRAPH_MAX_COST_MICROS = parse_cap(env("INTERVIEW_GRAPH_MAX_COST_USD", default="0.50"))
 RAG_EMBEDDING_PROVIDER = env("RAG_EMBEDDING_PROVIDER", default="local")
 RAG_EMBEDDING_MODEL = env("RAG_EMBEDDING_MODEL", default="text-embedding-3-small")
 RAG_CHUNK_TOKENS = env.int("RAG_CHUNK_TOKENS", default=1200)

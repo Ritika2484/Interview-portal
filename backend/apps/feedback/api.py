@@ -178,6 +178,32 @@ def require_terminal(session):
         )
 
 
+def summarize_feedback(session, evaluations, active):
+    total = InterviewAnswer.objects.filter(question__session=session).count()
+    gaps, strengths = recurrence(evaluations, active)
+    versions = {item.rubric["version"] for item in evaluations}
+    scores = [item.aggregate_score for item in evaluations if item.aggregate_score is not None]
+    limitations = ["practice_feedback_only"]
+    if len(evaluations) < total:
+        limitations.append("some_answers_have_no_rubric_feedback")
+    if len(scores) < total:
+        limitations.append("some_answers_are_unscored")
+    if len(versions) > 1:
+        limitations.append("rubric_versions_differ")
+    return {
+        "total_answers": total,
+        "evaluated_answers": len(evaluations),
+        "scored_answers": len(scores),
+        "rubric_version": next(iter(versions), None) if len(versions) == 1 else None,
+        "average_score": float(round(sum(scores) / len(scores), 2))
+        if scores and len(versions) == 1
+        else None,
+        "repeated_knowledge_gaps": gaps,
+        "repeated_strengths": strengths,
+        "limitations": limitations,
+    }
+
+
 class QuestionFeedback(SessionView):
     @extend_schema(responses={200: FeedbackOutput, 404: None, 409: None})
     @transaction.atomic
@@ -205,29 +231,8 @@ class SessionFeedback(SessionView):
         session = owner_session(request, pk)
         require_terminal(session)
         evaluations = list(AnswerEvaluation.objects.filter(answer__question__session=session))
-        total = InterviewAnswer.objects.filter(question__session=session).count()
-        gaps, strengths = recurrence(evaluations, active_sources(evaluations))
-        versions = {item.rubric["version"] for item in evaluations}
-        scores = [item.aggregate_score for item in evaluations if item.aggregate_score is not None]
-        limitations = ["practice_feedback_only"]
-        if len(evaluations) < total:
-            limitations.append("some_answers_have_no_rubric_feedback")
-        if len(scores) < total:
-            limitations.append("some_answers_are_unscored")
-        if len(versions) > 1:
-            limitations.append("rubric_versions_differ")
-        data = SessionFeedbackOutput(
-            {
-                "total_answers": total,
-                "evaluated_answers": len(evaluations),
-                "scored_answers": len(scores),
-                "rubric_version": next(iter(versions), None) if len(versions) == 1 else None,
-                "average_score": round(sum(scores) / len(scores), 2)
-                if scores and len(versions) == 1
-                else None,
-                "repeated_knowledge_gaps": gaps,
-                "repeated_strengths": strengths,
-                "limitations": limitations,
-            }
-        ).data
-        return Response(data)
+        return Response(
+            SessionFeedbackOutput(
+                summarize_feedback(session, evaluations, active_sources(evaluations))
+            ).data
+        )

@@ -28,6 +28,11 @@ class Difficulty(models.TextChoices):
     ADVANCED = "advanced", "Advanced"
 
 
+class OrchestrationMode(models.TextChoices):
+    DETERMINISTIC = "deterministic", "Deterministic"
+    LANGGRAPH = "langgraph", "Adaptive LangGraph"
+
+
 class InterviewSession(TimestampedUUIDModel):
     owner = models.ForeignKey("accounts.User", on_delete=models.CASCADE)
     resume = models.ForeignKey("resumes.Resume", null=True, on_delete=models.CASCADE)
@@ -66,6 +71,10 @@ class InterviewConfiguration(TimestampedUUIDModel):
     resume_revision = models.PositiveIntegerField(null=True)
     context = models.JSONField(default=dict)
     evaluation_rubric = models.JSONField(default=dict)
+    orchestration = models.CharField(
+        max_length=16, choices=OrchestrationMode.choices, default=OrchestrationMode.DETERMINISTIC
+    )
+    orchestration_policy = models.JSONField(default=dict)
 
     class Meta:
         constraints = [
@@ -104,6 +113,8 @@ class InterviewState(TimestampedUUIDModel):
     interrupted_attempts = models.PositiveSmallIntegerField(default=0)
     reserved_tokens = models.PositiveIntegerField(default=0)
     provider_usage = models.JSONField(default=list)
+    reserved_cost_micros = models.PositiveBigIntegerField(default=0)
+    graph_report_pending = models.BooleanField(default=False)
     last_provider_error = models.CharField(max_length=40, blank=True)
 
     class Meta:
@@ -122,6 +133,8 @@ class InterviewQuestion(TimestampedUUIDModel):
     digest = models.CharField(max_length=64)
     source = models.CharField(max_length=8)
     citations = models.JSONField(default=list)
+    planned_topic = models.CharField(max_length=24, choices=Topic.choices, blank=True)
+    planned_difficulty = models.CharField(max_length=12, choices=Difficulty.choices, blank=True)
     follow_up_to = models.ForeignKey(
         "self", null=True, on_delete=models.CASCADE, related_name="follow_ups"
     )
@@ -167,3 +180,25 @@ class InterviewSummary(TimestampedUUIDModel):
 
     def __str__(self):
         return str(self.pk)
+
+
+class InterviewCheckpoint(TimestampedUUIDModel):
+    session = models.ForeignKey(
+        InterviewSession, on_delete=models.CASCADE, related_name="checkpoints"
+    )
+    operation = models.CharField(max_length=56)
+    state = models.JSONField(default=dict)
+    trace = models.JSONField(default=list)
+    effect_started = models.BooleanField(default=False)
+    output = models.JSONField(null=True)
+    usage = models.JSONField(default=list)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["session", "operation"], name="interview_unique_checkpoint_operation"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.session_id}:{self.operation}"

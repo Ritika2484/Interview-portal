@@ -40,11 +40,13 @@ class Grounding:
         return result[:3]
 
 
-def evidence_for(work):
+def evidence_for(work, *, planned_query="", allow_hosted_embeddings=True):
     config = work.configuration
     assessment = work.stage == "assessment"
     if assessment or work.follow_up:
         query = work.question.prompt
+    elif planned_query:
+        query = planned_query
     else:
         skills = [
             item["value"]
@@ -72,7 +74,7 @@ def evidence_for(work):
         difficulty=config.difficulty,
         k=6,
         kinds=(*LEARNING_KINDS, SourceKind.ANSWER if assessment else SourceKind.QUESTION),
-        public_query=" ".join(terms) if work.call_provider else None,
+        public_query=" ".join(terms) if work.call_provider and allow_hosted_embeddings else None,
     )
     # Require overlap beyond a category label when the question names a specific concept.
     label_terms = set(keywords(Topic(topic).label))

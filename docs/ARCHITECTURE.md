@@ -112,6 +112,8 @@ Evaluation is private until the session completes, so follow-ups do not expose r
 
 ## Adaptive interviews and LangGraph
 
+Phase 8 implements an opt-in LangGraph workflow. The graph coordinates Django's existing question, retrieval, evaluation, and reporting services. Versioned PostgreSQL checkpoints are scoped to the interview and fenced by the worker lease. The existing deterministic workflow remains the default. [Implemented graph, controls, and benchmarks](ADAPTIVE_ORCHESTRATION.md)
+
 Create a blueprint from selected track, role, seniority, confirmed skills/gaps, target question count and modality. Technical, behavioral, HR and system-design tracks may be selected separately or mixed with explicit proportions. Start difficulty at the selected seniority band, then adjust by at most one level after two scored primary answers: below 40 reduce, above 80 increase; unscored/provisional answers do not drive difficulty. These thresholds are hypotheses to validate, not psychometric claims.
 
 Limit follow-ups to two per primary question, avoid repeating skill+intent, and reserve primary-question coverage in the total 5–20 question budget. A follow-up probes an observed ambiguity; it must not invent weaknesses or reveal private grading material. User may skip/end; skipped turns are reported and excluded from score averages. Time limits are server enforced; explicit completion can occur early with incomplete coverage disclosed.
@@ -130,7 +132,7 @@ flowchart TD
     D -->|complete| F[Summarize + learning plan proposal]
 ```
 
-Before phase 5, implement the same transitions with ordinary services/tasks. LangGraph later orchestrates these services as nodes: planner, questioner, retriever, evaluator and coach are bounded roles in one process, not separate autonomous services. Graph state holds IDs, versioned decisions, counters and references, with only necessary minimized text. Persist checkpoints in PostgreSQL under a restricted schema and bind server-created thread IDs to owner/session. Persistence supports resume and fault tolerance as described in [LangGraph documentation](https://docs.langchain.com/oss/python/langgraph/persistence).
+The adaptive graph runs inside the interview worker. Django saves JSON checkpoints under a server-created operation key derived from the session and turn. The node graph resumes by routing from the persisted cursor. The session lock and lease fence checkpoint updates and canonical interview writes. [LangGraph graph API](https://docs.langchain.com/oss/python/langgraph/graph-api)
 
 The user-wait boundary is durable; no worker remains occupied waiting for speech/text. One session execution lease at a time, with heartbeat and fencing token, prevents concurrent graph advancement. Domain state is canonical; checkpoint resumes re-read it. Checkpoint and domain writes are not assumed to be atomic: node effects carry `(session_id, turn_id, operation, version)` unique keys so replay returns the committed result. Provider calls can be billed twice after a crash; persist run attempts and cap retries. Do not claim exactly-once execution.
 

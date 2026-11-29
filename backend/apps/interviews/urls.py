@@ -4,6 +4,7 @@ from apps.feedback.api import QuestionFeedback, SessionFeedback
 from apps.voice.api import voice_routes
 
 from . import api
+from .orchestration.api import InterviewOrchestration
 
 urlpatterns = [
     path("", api.SessionList.as_view(), name="interview-list"),
@@ -19,6 +20,9 @@ urlpatterns = [
     ),
     path("<uuid:pk>/history/", api.SessionHistory.as_view(), name="interview-history"),
     path("<uuid:pk>/summary/", api.SessionSummary.as_view(), name="interview-summary"),
+    path(
+        "<uuid:pk>/orchestration/", InterviewOrchestration.as_view(), name="interview-orchestration"
+    ),
     path("<uuid:pk>/feedback/", SessionFeedback.as_view(), name="session-feedback"),
     path(
         "<uuid:pk>/questions/<uuid:question_id>/feedback/",

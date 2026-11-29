@@ -44,6 +44,7 @@ def test_schema_is_valid_and_contains_foundation_and_account_endpoints():
         "/api/v1/interviews/{id}/questions/{question_id}/answers/",
         "/api/v1/interviews/{id}/history/",
         "/api/v1/interviews/{id}/summary/",
+        "/api/v1/interviews/{id}/orchestration/",
         "/api/v1/interviews/{id}/feedback/",
         "/api/v1/interviews/{id}/questions/{question_id}/feedback/",
         "/api/v1/voice/options/",

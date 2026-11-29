@@ -1,6 +1,8 @@
 # AI Interview Preparation Platform
 
-**Status:** Authentication, resume and job analysis, text mock interviews, retrieval, answer feedback, and Phase 7 turn-based voice practice are implemented.
+**Status:** Authentication, resume and job analysis, text and voice interviews, retrieval, answer feedback, and Phase 8 adaptive orchestration are implemented.
+
+Phase 8 adds an optional LangGraph mode with checkpoint recovery, topic planning, evidence-guided follow-ups, difficulty adjustment, and a final report and learning plan. [Adaptive orchestration guide and comparison](docs/ADAPTIVE_ORCHESTRATION.md)
 
 Phase 7 adds a same-origin voice practice page, microphone consent, private recordings, Whisper-compatible transcription, and transcript review before scoring. Browser question playback and typing work with the default configuration. [Run voice practice and configure transcription](docs/VOICE_INTERVIEWS.md)
 

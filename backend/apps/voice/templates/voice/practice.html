@@ -1,0 +1,142 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Voice practice | Interview Platform</title>
+    <link rel="stylesheet" href="{% static 'voice/practice.css' %}">
+    <script type="module" src="{% static 'voice/practice.mjs' %}"></script>
+</head>
+<body>
+    <header class="site-header">
+        <div><a class="identity" href="/voice/">Interview Platform</a> <span class="section-name">Practice room</span></div>
+    </header>
+    <main class="layout">
+        <section class="hero" aria-labelledby="hero">
+            <h1 id="hero">Voice practice</h1>
+            <p>Hear a question, record your answer, and review the transcript before submitting.</p>
+        </section>
+        <p id="notice" class="notice" role="status" aria-live="polite">Connecting to your session…</p>
+        <section class="panel login" id="sign-in" hidden>
+            <h2>Sign in</h2>
+            <form id="login-form">
+                <label for="email">Email</label>
+                <input id="email" type="email" autocomplete="username" required>
+                <label for="password">Password</label>
+                <input id="password" type="password" autocomplete="current-password" required>
+                <button type="submit">Sign in</button>
+            </form>
+            <a href="/api/v1/docs/">Registration and verification in API docs</a>
+        </section>
+        <div id="workspace" class="workspace" hidden>
+            <aside class="panel session-panel" aria-labelledby="session-heading">
+                <h2 id="session-heading">Interview session</h2>
+                <label for="sessions">Your sessions</label>
+                <select id="sessions"><option value="">Select an interview</option></select>
+                <div class="button-row">
+                    <button id="refresh-sessions" type="button" class="secondary">Refresh list</button>
+                    <button id="session-action" type="button" hidden>Start</button>
+                </div>
+                <p id="session-status" class="muted"></p>
+                <form id="new-session">
+                    <h3>New interview</h3>
+                    <label for="job-role">Target role</label>
+                    <input id="job-role" maxlength="120" placeholder="Backend engineer" required>
+                    <label for="interview-type">Interview type</label>
+                    <select id="interview-type">
+                        <option value="technical">Technical</option>
+                        <option value="behavioral">Behavioral</option>
+                        <option value="hr">HR</option>
+                        <option value="system_design">System design</option>
+                    </select>
+                    <label for="difficulty">Difficulty</label>
+                    <select id="difficulty">
+                        <option value="beginner">Beginner</option>
+                        <option value="intermediate" selected>Intermediate</option>
+                        <option value="advanced">Advanced</option>
+                    </select>
+                    <label for="question-count">Number of questions</label>
+                    <input id="question-count" type="number" value="3" min="1" max="20" required>
+                    <button type="submit">Create interview</button>
+                </form>
+            </aside>
+            <div class="turn-layout">
+                <section class="panel question-panel" aria-labelledby="question-label">
+                    <div class="heading-row">
+                        <h2 id="question-label">Question</h2>
+                        <span id="interview-clock" class="timer" aria-label="Interview time remaining" hidden></span>
+                    </div>
+                    <p id="question-text" class="question">Select or create an interview to begin.</p>
+                    <div id="question-controls" class="button-row" hidden>
+                        <button id="read-question" type="button" class="secondary">Read aloud</button>
+                        <button id="stop-speech" type="button" class="quiet">Stop playback</button>
+                    </div>
+                    <label id="hosted-speech-label" class="checkbox muted" hidden>
+                        <input id="hosted-speech-consent" type="checkbox">
+                        <span>Allow OpenAI to synthesize the question text. <a id="tts-privacy" target="_blank" rel="noopener noreferrer">Provider privacy notice</a></span>
+                    </label>
+                    <button id="hosted-speech" type="button" class="secondary" hidden>Play hosted audio</button>
+                    <audio id="hosted-player" controls hidden></audio>
+                </section>
+                <section class="panel" id="response-panel" aria-labelledby="response-label" hidden>
+                    <div class="heading-row">
+                        <h2 id="response-label">Your spoken answer</h2>
+                        <output id="recording-timer" class="timer" aria-label="Recording elapsed time">0:00</output>
+                    </div>
+                    <p id="voice-policy" class="muted"></p>
+                    <a id="stt-privacy" class="policy-link" target="_blank" rel="noopener noreferrer" hidden>Transcription provider privacy notice</a>
+                    <label id="recording-consent-label" class="checkbox">
+                        <input id="recording-consent" type="checkbox">
+                        <span>I agree to microphone capture, temporary audio storage, and transcription under this policy.</span>
+                    </label>
+                    <label id="language-label" for="language">Transcription language</label>
+                    <select id="language">
+                        <option value="">Auto detect</option>
+                        <option value="en">English</option>
+                        <option value="es">Spanish</option>
+                        <option value="fr">French</option>
+                        <option value="de">German</option>
+                        <option value="hi">Hindi</option>
+                        <option value="ta">Tamil</option>
+                        <option value="ja">Japanese</option>
+                    </select>
+                    <div class="button-row recorder-controls">
+                        <button id="record-start" type="button">Start recording</button>
+                        <button id="record-pause" type="button" class="secondary" hidden>Pause</button>
+                        <button id="record-stop" type="button" class="secondary" hidden>Stop</button>
+                        <button id="record-retry" type="button" class="quiet" hidden>Discard and record again</button>
+                    </div>
+                    <audio id="recorded-player" aria-label="Recording playback" controls preload="metadata" hidden></audio>
+                    <button id="upload-audio" type="button" hidden>Upload for transcription</button>
+                    <p id="transcription-status" class="muted" role="status" aria-live="polite"></p>
+                    <section id="review" class="review" aria-labelledby="review-heading" hidden>
+                        <h3 id="review-heading">Review transcript</h3>
+                        <label for="transcript">Corrected answer</label>
+                        <textarea id="transcript" maxlength="8000" rows="6"></textarea>
+                        <p id="speech-metrics" class="muted" hidden></p>
+                        <div class="button-row">
+                            <button id="save-transcript" type="button" class="secondary">Save correction</button>
+                            <button id="confirm-transcript" type="button">Confirm and submit</button>
+                        </div>
+                    </section>
+                    <p id="recording-error" class="notice" role="alert" hidden></p>
+                </section>
+                <section id="text-panel" class="panel" aria-labelledby="text-heading" hidden>
+                    <h2 id="text-heading">Type your answer</h2>
+                    <form id="text-form">
+                        <label for="typed-answer">Answer text</label>
+                        <textarea id="typed-answer" maxlength="8000" rows="4" required></textarea>
+                        <button id="submit-text" type="submit" class="secondary">Submit text answer</button>
+                    </form>
+                </section>
+                <section id="finished" class="panel" hidden>
+                    <h2>This interview has ended</h2>
+                    <p id="feedback-summary" class="muted"></p>
+                    <a href="/api/v1/docs/">View detailed feedback in the API docs</a>
+                </section>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

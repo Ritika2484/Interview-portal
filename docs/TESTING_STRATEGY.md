@@ -67,6 +67,8 @@ Prompt/model/embedding/rubric changes require re-running affected frozen benchma
 
 ## Speech and accessibility
 
+Phase 7 includes automated protocol, ownership, recording control, failure recovery and FFmpeg tests. The browser manual matrix and the configurable provider checks are documented separately. [Voice testing steps](VOICE_INTERVIEWS.md#browser-test-checklist)
+
 Build an English benchmark of at least 120 consented/synthetic clips, 10 speakers where consented human audio is used, covering distinct accents, microphones, quiet/noisy environments, silence and technical terms. Separate tuning and held-out speakers. Target median WER <=15% for clean clips and <=25% for noisy clips; report speaker/condition distributions, technical-term errors and failures rather than only averages. Synthetic voices alone cannot establish performance across real accents.
 
 STT must reject undecodable/silent input safely; user correction overrides the scored text exactly. Original transcript remains provenance until its retention/deletion deadline. Verify hallucinated speech on silence does not auto-submit. TTS question text remains visible and accessible, autoplay is user-controlled, and audio unavailable/expired can fall back to text.

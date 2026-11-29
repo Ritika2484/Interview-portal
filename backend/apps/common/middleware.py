@@ -39,6 +39,21 @@ class RequestLogMiddleware:
                     status=413,
                     content_type="application/problem+json",
                 )
+            elif (
+                request.method == "POST"
+                and request.path.startswith("/api/v1/interviews/")
+                and request.path.endswith("/voice/")
+                and isinstance(length, str)
+                and length.isdecimal()
+                and int(length) > settings.VOICE_MAX_BYTES + 64 * 1024
+            ):
+                response = JsonResponse(
+                    problem_body(
+                        request, 413, "AUDIO_TOO_LARGE", "Recording exceeds the upload limit."
+                    ),
+                    status=413,
+                    content_type="application/problem+json",
+                )
             else:
                 response = self.get_response(request)
             response["X-Request-ID"] = request_id
@@ -53,8 +68,9 @@ class RequestLogMiddleware:
                 response["Cache-Control"] = "no-store"
             response["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"
             if not settings.DEBUG and not settings.ENABLE_API_DOCS:
-                response["Content-Security-Policy"] = (
-                    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+                response.headers.setdefault(
+                    "Content-Security-Policy",
+                    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
                 )
             route = getattr(request.resolver_match, "url_name", None) or "unmatched"
             logger.info(

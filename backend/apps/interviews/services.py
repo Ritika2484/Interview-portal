@@ -242,13 +242,18 @@ def change_status(request, session_id, action):
     return session
 
 
-@transaction.atomic
-def submit_answer(request, session_id, question_id, text):
-    owner = locked_session_user(request)
-    session = locked_session(session_id, owner=owner)
-    if not session:
-        raise AccountError("Resource not found.", "NOT_FOUND", 404)
-    question = get_object_or_404(session.questions.select_related("answer"), pk=question_id)
+def ensure_accepting_answer(session, question):
+    runtime = session.runtime
+    reject_expired(session, runtime, timezone.now())
+    if (
+        session.status != SessionStatus.IN_PROGRESS
+        or runtime.needs_work
+        or latest_question(session) != question
+    ):
+        raise AccountError("This question is not accepting answers.", "INVALID_ANSWER_STATE", 409)
+
+
+def submit_answer_locked(session, question, text):
     existing = answer_for(question)
     if existing:
         if existing.text != text:
@@ -256,19 +261,23 @@ def submit_answer(request, session_id, question_id, text):
                 "An answer was already submitted for this question.", "ANSWER_EXISTS", 409
             )
         return existing, False
+    ensure_accepting_answer(session, question)
     runtime = session.runtime
-    reject_expired(session, runtime, timezone.now())
-    if (
-        session.status != SessionStatus.IN_PROGRESS
-        or runtime.needs_work
-        or latest_question(session).pk != question.pk
-    ):
-        raise AccountError("This question is not accepting answers.", "INVALID_ANSWER_STATE", 409)
     answer = InterviewAnswer.objects.create(question=question, text=text)
     runtime.needs_work = True
     runtime.dispatch_after = None
     runtime.save(update_fields=["needs_work", "dispatch_after", "updated_at"])
     return answer, True
+
+
+@transaction.atomic
+def submit_answer(request, session_id, question_id, text):
+    owner = locked_session_user(request)
+    session = locked_session(session_id, owner=owner)
+    if not session:
+        raise AccountError("Resource not found.", "NOT_FOUND", 404)
+    question = get_object_or_404(session.questions.select_related("answer"), pk=question_id)
+    return submit_answer_locked(session, question, text)
 
 
 def normalized_question(prompt):

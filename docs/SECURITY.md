@@ -39,7 +39,7 @@ Scope every ORM read before serialization and every background job at execution 
 
 Phase 3 implements private database storage, content and structure checks, bounded worker extraction, evidence validation, and explicit hosted-analysis opt-in. The broader controls below include deployment work still open, including malware scanning and OS-level parser isolation. [Current Phase 3 controls and limits](RESUME_JOB_ANALYSIS.md#storage-privacy-and-operational-bounds)
 
-Resume limits: PDF/DOCX, 10 MiB, 50 pages, 200,000 extracted characters. Audio: allowed codecs only, 20 MiB, five decoded minutes per turn. Enforce at proxy, stream reader, parser and decoded-content layers. Sniff MIME/signature, validate archive structure/compression ratio, reject macros, encrypted files, malformed containers and extension/content mismatch. DOCX extraction ignores external relationships and embedded objects. Resume names are display metadata only; generate random storage keys and normalize download names.
+Resume limits: PDF/DOCX, 10 MiB, 50 pages, 200,000 extracted characters. Phase 7 audio defaults to 8 MiB and two decoded minutes per turn, with deployment ceilings of 10 MiB and five minutes. Enforce body limits at the proxy and validate upload bytes, container, codec and decoded duration in the application. Sniff MIME/signature, validate archive structure/compression ratio, reject macros, encrypted files, malformed containers and extension/content mismatch. DOCX extraction ignores external relationships and embedded objects. Resume names are display metadata only. [Voice validation and retention](VOICE_INTERVIEWS.md#limits-processing-and-privacy)
 
 Uploads start in private quarantine. Malware scan fails closed: unavailable scanner leaves pending/retryable, not clean. Run parsers, FFmpeg and scanners with no outbound network, restricted filesystem, CPU/memory/time limits, non-root identity and read-only root. Do not execute embedded scripts, resume code samples or uploaded binaries. Reject scanned-image resumes with an OCR-not-supported explanation initially. Decompression/time limit tests are release gates.
 
@@ -71,8 +71,9 @@ Proposed defaults, configurable centrally and visible in product policy:
 | Data | Default retention | Required handling |
 | --- | --- | --- |
 | Rejected/quarantined files | <=24 hours after failure | Purge file and parser intermediates; safe failure metadata only |
-| Raw user audio and normalized intermediates | Delete within 24h after transcription | Optional explicit retention up to 30 days for replay; no indefinite retention |
-| Generated question audio | <=7 days cache | Owner-scoped, purge with source question/session |
+| Raw user audio | Expires within 24h of upload | Playback is owner-scoped. Scheduled purge and manual deletion remove the stored bytes. |
+| Unconfirmed and source transcript drafts | 48h from upload by default | Confirmed text follows interview retention. |
+| Normalized audio and hosted question audio | Temporary processing and playback | Normalized WAV and hosted speech output are transient. |
 | Resumes/JDs/extracted analyses/private vectors | Until user deletes or account inactive 12 months | Notify 30 days before inactivity purge; deleting source cascades private derivatives |
 | Answers/transcripts/evaluations/learning history | Until deletion or same inactivity policy | Include checkpoints, excerpts, caches and analytics in deletion |
 | Operational job payloads/results and AI attempt diagnostics | 30 days after terminal state | Preserve only minimized provenance needed by retained reports; aggregate content-free cost statistics may remain |

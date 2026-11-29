@@ -1,6 +1,8 @@
 # AI Interview Preparation Platform
 
-**Status:** Backend foundation, authentication, resume and job analysis, text mock interviews, retrieval-augmented generation, and Phase 6 answer feedback are implemented.
+**Status:** Authentication, resume and job analysis, text mock interviews, retrieval, answer feedback, and Phase 7 turn-based voice practice are implemented.
+
+Phase 7 adds a same-origin voice practice page, microphone consent, private recordings, Whisper-compatible transcription, and transcript review before scoring. Browser question playback and typing work with the default configuration. [Run voice practice and configure transcription](docs/VOICE_INTERVIEWS.md)
 
 Phase 6 adds versioned rubrics, deterministic weighted scores, verifiable answer excerpts and knowledge citations, and recurring session feedback. [Feedback APIs, configuration, and benchmark](docs/FEEDBACK.md)
 

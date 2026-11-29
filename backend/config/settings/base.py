@@ -7,6 +7,7 @@ import environ
 from django.core.exceptions import ImproperlyConfigured
 
 from apps.feedback.rubrics import validate_weights
+from apps.voice.policy import check_settings as check_voice_settings
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 PROJECT_ROOT = BASE_DIR.parent
@@ -37,6 +38,7 @@ INSTALLED_APPS = [
     "apps.resumes",
     "apps.jobs",
     "apps.interviews",
+    "apps.voice",
     "apps.feedback",
     "apps.knowledge",
     "apps.learning",
@@ -109,6 +111,8 @@ AUTH_RATE_LIMITS = {
     "token": [(60, 60), (30, 60)],
     "reauthenticate": [(30, 60), (5, 60)],
     "authenticated": [(300, 60), (120, 60)],
+    "voice_upload": [(45, 60), (12, 60)],
+    "voice_speech": [(30, 60), (8, 60)],
 }
 CSRF_FAILURE_VIEW = "apps.accounts.errors.csrf_failure"
 CSRF_COOKIE_HTTPONLY = False  # The future browser client must read/send the CSRF token.
@@ -198,6 +202,8 @@ CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {"socket_timeout": 3}
 CELERY_RESULT_EXPIRES = 3600
 CELERY_WORKER_HIJACK_ROOT_LOGGER = False
 CELERY_BEAT_SCHEDULE = {
+    "dispatch-voice": {"task": "apps.voice.tasks.dispatch_recordings", "schedule": 5.0},
+    "purge-voice": {"task": "apps.voice.tasks.purge_recordings", "schedule": 60.0},
     "dispatch-knowledge": {"task": "apps.knowledge.tasks.dispatch_knowledge", "schedule": 10.0},
     "dispatch-interviews": {"task": "apps.interviews.tasks.dispatch_interviews", "schedule": 5.0},
     "dispatch-analysis": {"task": "apps.ai_services.tasks.dispatch_analyses", "schedule": 10.0},
@@ -227,6 +233,24 @@ EMAIL_TIMEOUT = 5
 ANALYSIS_PROVIDER = env("ANALYSIS_PROVIDER", default="local")
 ANALYSIS_MODEL = env("ANALYSIS_MODEL", default="")
 OPENAI_API_KEY = env("OPENAI_API_KEY", default="")
+VOICE_STT_PROVIDER = env("VOICE_STT_PROVIDER", default="disabled")
+VOICE_STT_ENDPOINT = env("VOICE_STT_ENDPOINT", default="")
+VOICE_STT_LABEL = env("VOICE_STT_LABEL", default="Configured Whisper service")
+VOICE_STT_API_KEY = env("VOICE_STT_API_KEY", default="")
+VOICE_STT_MODEL = env("VOICE_STT_MODEL", default="whisper-1")
+VOICE_STT_LANGUAGE = env("VOICE_STT_LANGUAGE", default="")
+VOICE_STT_PRIVACY_URL = env("VOICE_STT_PRIVACY_URL", default="")
+VOICE_TTS_PROVIDER = env("VOICE_TTS_PROVIDER", default="browser")
+VOICE_TTS_MODEL = env("VOICE_TTS_MODEL", default="tts-1")
+VOICE_TTS_VOICE = env("VOICE_TTS_VOICE", default="alloy")
+VOICE_TTS_PRIVACY_URL = env("VOICE_TTS_PRIVACY_URL", default="")
+VOICE_MAX_BYTES = env.int("VOICE_MAX_BYTES", default=8 * 1024 * 1024)
+VOICE_MAX_SECONDS = env.int("VOICE_MAX_SECONDS", default=120)
+VOICE_AUDIO_RETENTION_HOURS = env.int("VOICE_AUDIO_RETENTION_HOURS", default=24)
+VOICE_DRAFT_RETENTION_HOURS = env.int("VOICE_DRAFT_RETENTION_HOURS", default=48)
+VOICE_PROVIDER_TIMEOUT = env.int("VOICE_PROVIDER_TIMEOUT", default=25)
+VOICE_SPEECH_METRICS = env.bool("VOICE_SPEECH_METRICS", default=True)
+check_voice_settings(globals())
 GEMINI_API_KEY = env("GEMINI_API_KEY", default="")
 ANALYSIS_USD_PER_MILLION = env("ANALYSIS_USD_PER_MILLION", default="")
 RAG_EMBEDDING_PROVIDER = env("RAG_EMBEDDING_PROVIDER", default="local")

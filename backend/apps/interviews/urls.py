@@ -1,6 +1,7 @@
-from django.urls import path
+from django.urls import include, path
 
 from apps.feedback.api import QuestionFeedback, SessionFeedback
+from apps.voice.api import voice_routes
 
 from . import api
 
@@ -24,4 +25,5 @@ urlpatterns = [
         QuestionFeedback.as_view(),
         name="question-feedback",
     ),
+    path("<uuid:pk>/questions/<uuid:question_id>/", include(voice_routes)),
 ]

@@ -138,7 +138,9 @@ Initial bounds: 30-second text-provider timeout, at most two transient retries w
 
 ## Speech processing
 
-Browser MediaRecorder captures push-to-record audio after consent. Negotiate supported MIME types; accept WebM/Opus and MP4/AAC, validate by decoding with resource-limited FFmpeg, and normalize to mono 16 kHz PCM for STT. Maximum five minutes and 20 MiB per turn; text fallback is always available. No continuous background recording.
+Phase 7 implements same-origin browser capture, private PostgreSQL audio storage, bounded FFmpeg decoding, configurable Whisper-compatible transcription, and explicit transcript confirmation through the existing interview answer service. The implemented limits and provider configuration are documented separately. Browser synthesis uses an on-device voice if available, with optional hosted question audio. [Phase 7 voice implementation](VOICE_INTERVIEWS.md)
+
+Browser MediaRecorder captures push-to-record audio after consent. The worker normalizes supported formats to mono 16 kHz PCM. The turn-based interface also accepts typed answers.
 
 STT adapter returns transcript, segments/timestamps, language and optional engine-specific confidence. Confidence is not a calibrated probability; do not compare raw values across providers. User reviews/corrects the transcript and explicitly submits the canonical text for grading. Store original and corrected revisions with provenance; low-confidence text requires review. Local [faster-whisper](https://github.com/SYSTRAN/faster-whisper) is the initial STT candidate; CPU latency must be benchmarked before launch.
 

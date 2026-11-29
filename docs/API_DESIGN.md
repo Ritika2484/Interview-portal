@@ -1,5 +1,7 @@
 # REST API design
 
+Phase 7 adds a turn-based recording upload, status, playback, transcript review, confirmation and deletion contract. [Voice routes and status codes](VOICE_INTERVIEWS.md#voice-api)
+
 Phase 6 adds owner-only session feedback and per-question feedback after an interview ends. The existing history and summary endpoints remain available. [Feedback JSON contracts and examples](FEEDBACK.md#feedback-apis)
 
 Phase 5 adds administrator knowledge ingestion and revision management under `/api/v1/admin/knowledge/documents/`, plus technical evidence and resource fields in terminal interview history. [Implemented RAG contracts and examples](RAG.md#administrative-ingestion)

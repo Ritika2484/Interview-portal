@@ -7,10 +7,13 @@ from apps.accounts.swagger import AccountSwaggerView
 from apps.common.health import LivenessView, ReadinessView
 from apps.jobs.api import GapList, GapResource, JobList, JobResource
 from apps.resumes.api import ResumeList, ResumeResource, ResumeReview
+from apps.voice.api import VoicePolicy, practice
 
 urlpatterns = [
     path("api/v1/", include("apps.accounts.urls")),
     path("api/v1/interviews/", include("apps.interviews.urls")),
+    path("api/v1/voice/options/", VoicePolicy.as_view(), name="voice-options"),
+    path("voice/", practice, name="voice-practice"),
     path("api/v1/admin/knowledge/", include("apps.knowledge.api")),
     path("api/v1/resumes/", ResumeList.as_view(), name="resume-list"),
     path("api/v1/resumes/<uuid:pk>/", ResumeResource.as_view(), name="resume-detail"),

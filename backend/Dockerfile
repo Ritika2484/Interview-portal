@@ -6,6 +6,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DJANGO_SETTINGS_MODULE=config.settings.production
 WORKDIR /app
 RUN groupadd --system app && useradd --system --gid app --create-home app
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
 COPY requirements/ /app/requirements/
 RUN pip install --no-cache-dir -r requirements/base.txt
 COPY --chown=app:app backend/ /app/backend/

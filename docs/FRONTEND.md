@@ -24,6 +24,8 @@ npm.cmd run dev
 
 Open [Interview Studio](http://localhost:5173), [Mailpit](http://127.0.0.1:8025), and [Swagger](http://127.0.0.1:8001/api/v1/docs/). Set `AUTH_PUBLIC_BASE_URL=http://localhost:5173` in the backend `.env` if your development email links use a different origin. Recreate the API and worker through Compose after changing that value. Use the same browser hostname throughout each sign-in so that its cookies stay in scope.
 
+If sign-in is rejected before your first successful login, use **Resend verification email** and open the newest verification message in Mailpit. Follow its link, click **Verify your email**, then sign in. If you already verified the email and forgot your password, use **Forgot password?** and open the reset message in the same inbox. Django deliberately returns a generic sign-in error. A `401` on the initial `/api/v1/me/` request is expected without a session.
+
 ## Browser verification
 
 1. **Account and onboarding.** Register a development email with a strong password, open the verification email in Mailpit, and click **Verify your email** on the frontend. Sign in, set the target role and preferences, and save. Use **Forgot password?** to check the reset flow. Open a protected URL in a private window to check login redirection.

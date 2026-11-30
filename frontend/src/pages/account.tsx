@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { endpoint, me, request } from '../api/client'
+import { ApiError, endpoint, me, request } from '../api/client'
 import type { Api } from '../api/client'
 import { accountKey, useAuth } from '../auth'
 import { Card, Check, ErrorState, Field, Notice, PageHeader, SelectOptions, Submit, form, password, string, useAction } from '../ui'
@@ -18,6 +18,9 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const navigate = useNavigate()
   const location = useLocation()
   const action = useAction()
+  const submitError = mode === 'login' && action.error instanceof ApiError && action.error.code === 'INVALID_CREDENTIALS'
+    ? new Error('Could not sign in. Check your email and password. If you still need to verify your email, use the resend link below.')
+    : action.error
   const [message, setMessage] = useState('')
   const usesToken = mode === 'verify-email' || mode === 'reset-password'
   const [token, setToken] = useState(() => usesToken ? new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '' : '')
@@ -72,7 +75,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
       {usesToken && <Field label="Token from your email"><input value={token} required autoComplete="off" onChange={event => setToken(event.target.value.trim())} /></Field>}
       {['login', 'register', 'reset-password'].includes(mode) && <Field label={mode === 'reset-password' ? 'New password' : 'Password'} hint={mode !== 'login' ? 'Use at least 12 characters.' : undefined}><input name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'login' ? undefined : 12} required /></Field>}
       {mode === 'register' && <><ErrorState error={policy.error} retry={() => void policy.refetch()} /><Check name="policy" required disabled={!policy.data}>I accept the platform policy, version {policy.data ?? 'loading'}.</Check></>}
-      <ErrorState error={action.error} /><Submit pending={action.pending} disabled={mode === 'register' && !policy.data}>{titles[mode]}</Submit>
+      <ErrorState error={submitError} /><Submit pending={action.pending} disabled={mode === 'register' && !policy.data}>{titles[mode]}</Submit>
     </form>}
     <div className="auth-links">{mode !== 'login' && !message && <Link to="/login">Back to sign in</Link>}
       {mode === 'login' && <><Link to="/register">Create an account</Link><Link to="/forgot-password">Forgot password?</Link></>}

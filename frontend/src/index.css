@@ -165,7 +165,8 @@ th, td { padding: .5rem; border-bottom: 1px solid var(--line); }
 .hero-wave i:nth-child(5) { height: 100%; }
 .public-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: 1rem clamp(1rem, 5vw, 4rem); background: var(--surface); border-bottom: 1px solid var(--line); }
 .public-header nav { display: flex; flex-wrap: wrap; align-items: center; gap: .85rem; }
-.auth-panel { width: min(100% - 2rem, 32rem); margin: clamp(1.25rem, 6vw, 5rem) auto; }
+.auth-panel { width: calc(100% - 2rem); max-width: 32rem; margin: clamp(1.25rem, 6vw, 5rem) auto; }
+.auth-panel :is(.card, .form) { grid-template-columns: minmax(0, 1fr); }
 .auth-links { display: flex; gap: .7rem 1.2rem; flex-wrap: wrap; }
 .landing, .feature-grid { width: min(88%, 75rem); margin-inline: auto; }
 .landing { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: clamp(1rem, 5vw, 4rem); padding-block: clamp(2rem, 9vw, 7rem) clamp(2rem, 3vw, 3rem); }

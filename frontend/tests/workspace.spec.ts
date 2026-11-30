@@ -24,6 +24,7 @@ async function fixtures(page: Page, override: (path: string, route: Route) => Pr
     const method = route.request().method()
     if (method !== 'GET') expect(route.request().headers()['x-csrftoken']).toBe(csrf)
     if (path === csrfPath) return route.fulfill({ json: { csrf_token: csrf, policy_version: 'test-policy' } })
+    if (await override(path, route)) return
     if (path === '/api/v1/auth/login/') {
       signedIn = true
       csrf = 'rotated-csrf'
@@ -33,7 +34,6 @@ async function fixtures(page: Page, override: (path: string, route: Route) => Pr
       signedIn = false
       return route.fulfill({ status: 204 })
     }
-    if (await override(path, route)) return
     if (path === '/api/v1/me/') return signedIn ? route.fulfill({ json: user }) : fail(route, 401, 'NOT_AUTHENTICATED')
     if (['/api/v1/interviews/', '/api/v1/learning/plans/', '/api/v1/resumes/', '/api/v1/job-descriptions/', '/api/v1/gap-analyses/'].includes(path)) return route.fulfill({ json: paginated })
     return fail(route, 404, 'NOT_FOUND')
@@ -60,6 +60,35 @@ test('mobile sign-in, protected routing, and session expiry', async ({ page }) =
   expired = true
   await page.reload()
   await expect(page).toHaveURL(/\/login$/)
+})
+
+test('rejected sign-in fits a narrow screen and offers account recovery', async ({ page }) => {
+  await page.setViewportSize({ width: 349, height: 757 })
+  await page.clock.install()
+  let sessionChecks = 0
+  await fixtures(page, async (path, route) => {
+    if (path === '/api/v1/me/') sessionChecks++
+    if (path !== '/api/v1/auth/login/') return false
+    await route.fulfill({ status: 401, json: { code: 'INVALID_CREDENTIALS', detail: 'Invalid credentials or account unavailable.' } })
+    return true
+  })
+  await page.goto('/login')
+  const email = page.getByLabel('Email')
+  await email.fill(candidate.email)
+  await page.getByLabel('Password', { exact: true }).fill('fixture-password')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(349)
+  const card = await page.locator('.auth-panel .card').boundingBox()
+  const field = await email.boundingBox()
+  expect(card!.x + card!.width).toBeLessThanOrEqual(333)
+  expect(field!.x + field!.width).toBeLessThan(card!.x + card!.width)
+  await expect(page.getByRole('alert')).toContainText('verify your email')
+  await expect(page.getByRole('link', { name: 'Resend verification email' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Forgot password?' })).toBeVisible()
+  const initialChecks = sessionChecks
+  await page.clock.fastForward(61_000)
+  expect(sessionChecks).toBe(initialChecks)
 })
 
 test('resume and job analysis navigate to polled server records', async ({ page }) => {

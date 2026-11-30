@@ -326,6 +326,15 @@ def test_cross_origin_login_is_rejected(api, candidate):
     assert response.status_code == 403
 
 
+@pytest.mark.parametrize(
+    "path", ["auth/login", "auth/register", "auth/resend-verification", "auth/password-reset"]
+)
+def test_account_throttling_handles_non_object_json(api, path):
+    result = api.post(f"/api/v1/{path}/", ["synthetic"], format="json", HTTP_X_CSRFTOKEN=csrf(api))
+    assert result.status_code == 400
+    assert result.json()["code"] == "INVALID"
+
+
 def test_login_throttling_account_and_ip_are_not_spoofed(api, candidate):
     for _ in range(5):
         assert (
@@ -390,6 +399,30 @@ def test_session_expiry_and_revocation(api, candidate, expired):
     else:
         tracked.delete()
     assert api.get("/api/v1/me/").status_code == 401
+
+
+def test_background_requests_and_rejected_writes_cannot_extend_idle_session(api, candidate):
+    login(api, candidate)
+    tracked = UserSession.objects.get(user=candidate)
+    last_seen = timezone.now() - timedelta(hours=1)
+    UserSession.objects.filter(pk=tracked.pk).update(last_seen_at=last_seen)
+
+    profile = api.get("/api/v1/me/")
+    assert profile.status_code == 200
+    assert api.patch("/api/v1/me/", {"display_name": "Updated"}, format="json").status_code == 403
+    tracked.refresh_from_db()
+    assert tracked.last_seen_at == last_seen
+
+    updated = api.patch(
+        "/api/v1/me/",
+        {"display_name": "Updated"},
+        format="json",
+        HTTP_IF_MATCH=profile["ETag"],
+        HTTP_X_CSRFTOKEN=csrf(api),
+    )
+    assert updated.status_code == 200
+    tracked.refresh_from_db()
+    assert tracked.last_seen_at > last_seen
 
 
 def test_password_reset_request_is_generic_and_reset_revokes_every_session(api, candidate):

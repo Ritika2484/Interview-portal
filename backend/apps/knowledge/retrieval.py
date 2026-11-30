@@ -242,7 +242,11 @@ def verified_citations(claims, context, hits):
     by_id = {str(hit.chunk.id): hit for hit in hits}
     if not claims or len({claim["id"] for claim in claims}) != len(claims):
         return []
+    citations = []
     for claim in claims:
-        if claim["id"] not in offered or claim["quote"].strip() not in offered[claim["id"]]:
+        source_id = claim["id"]
+        quote = claim["quote"].strip()
+        if not quote or source_id not in by_id or quote not in offered.get(source_id, ""):
             return []
-    return [{**by_id[claim["id"]].citation(), "quote": claim["quote"].strip()} for claim in claims]
+        citations.append({**by_id[source_id].citation(), "quote": quote})
+    return citations

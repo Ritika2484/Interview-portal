@@ -279,6 +279,7 @@ def test_topic_difficulty_untrusted_content_empty_and_context_budget(settings):
     assert hits[0].chunk.text.startswith(context[0]["text"])
     verified = {"id": context[0]["id"], "quote": context[0]["text"]}
     assert verified_citations([verified], context, hits)[0]["key"] == "generator"
+    assert not verified_citations([{**verified, "quote": "    \t"}], context, hits)
     assert not verified_citations(
         [{**verified, "quote": "its full secret omitted words"}], context, hits
     )

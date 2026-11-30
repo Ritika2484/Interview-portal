@@ -35,8 +35,9 @@ export function useAuth() {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const cache = useQueryClient()
   const [expired, setExpired] = useState(false)
-  const account = useQuery({
-    queryKey: accountKey, staleTime: 30_000, refetchInterval: 60_000,
+  const account = useQuery<Api['Account'] | null>({
+    queryKey: accountKey, staleTime: 30_000,
+    refetchInterval: query => query.state.data ? 60_000 : false,
     queryFn: async ({ signal }) => {
       try { return await request<Api['Account']>(me, { signal }) }
       catch (error) {

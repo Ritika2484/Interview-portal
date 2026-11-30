@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+from collections.abc import Mapping
 
 from django.conf import settings
 from redis import Redis
@@ -32,7 +33,8 @@ class AuthRateThrottle(BaseThrottle):
         limits = settings.AUTH_RATE_LIMITS[scope]
         identities = [("ip", request.META.get("REMOTE_ADDR", "unknown"), limits[0])]
         if scope in {"login", "register", "email"}:
-            email = request.data.get("email", "")
+            data = request.data
+            email = data.get("email", "") if isinstance(data, Mapping) else ""
             identity = email.strip().lower()[:254] if isinstance(email, str) else "invalid"
             identities.append(("account", identity, limits[1]))
         elif request.user.is_authenticated:

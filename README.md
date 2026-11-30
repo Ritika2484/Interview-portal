@@ -54,7 +54,7 @@ docs/
 
 Use Windows PowerShell from the repository root. Install Git, Python 3.12 or 3.14 and Docker Desktop with Linux containers and Compose **2.24+**. Start Docker Desktop; `docker version` must show both client and server. Host verification used Python 3.14.8; Docker pins Python 3.14.10. CI targets Python 3.12 and 3.14. Run Redis and Celery in Linux containers for normal Windows development; native Windows Celery is not a supported production configuration.
 
-Compose pins PostgreSQL 17/pgvector 0.8.7 and Redis 7.4.12. Django 5.2.19 LTS, DRF 3.18.1, Celery 5.7.0 and psycopg 3.3.9 are principal resolved versions. Runtime and development dependency closures have exact pins; refresh them together with tests and security review. Package hashes and image digests are not locked yet. Release references: [Django](https://www.djangoproject.com/download/), [DRF](https://www.django-rest-framework.org/community/release-notes/), [Celery](https://docs.celeryq.dev/en/stable/getting-started/introduction.html).
+Compose pins PostgreSQL 17/pgvector 0.8.7 and Redis 7.4.12. Core runtime pins include Django 5.2.19 LTS, DRF 3.18.3, Celery 5.7.0, and psycopg 3.3.9. Runtime and development packages use exact version pins. The project uses image tags and version pins without hash enforcement. [Django releases](https://www.djangoproject.com/download/) · [DRF release notes](https://www.django-rest-framework.org/community/release-notes/) · [Celery documentation](https://docs.celeryq.dev/en/stable/getting-started/introduction.html)
 
 ## Run with Docker Compose
 

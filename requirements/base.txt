@@ -22,7 +22,7 @@ inflection==0.5.1
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 kombu==5.7.0
-packaging==26.3
+packaging==26.4
 pgvector==0.5.1
 prompt-toolkit==3.0.53
 psycopg==3.3.9

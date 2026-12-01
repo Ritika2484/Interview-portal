@@ -1,5 +1,5 @@
 # Runtime and development share the same supported Python release.
-FROM python:3.14.10-slim-bookworm AS base
+FROM python:3.15.2-slim-bookworm AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \

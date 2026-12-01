@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 from collections.abc import Mapping
+from ipaddress import ip_address
 
 from django.conf import settings
 from redis import Redis
@@ -31,7 +32,13 @@ class AuthRateThrottle(BaseThrottle):
     def allow_request(self, request, view):
         scope = getattr(view, "rate_scope", "authenticated")
         limits = settings.AUTH_RATE_LIMITS[scope]
-        identities = [("ip", request.META.get("REMOTE_ADDR", "unknown"), limits[0])]
+        address = request.META.get("REMOTE_ADDR", "unknown")
+        if address in settings.TRUSTED_INGRESS_IPS:
+            try:
+                address = str(ip_address(request.headers.get("X-Real-IP", "")))
+            except ValueError:
+                pass
+        identities = [("ip", address, limits[0])]
         if scope in {"login", "register", "email"}:
             data = request.data
             email = data.get("email", "") if isinstance(data, Mapping) else ""

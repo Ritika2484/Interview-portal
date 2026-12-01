@@ -14,6 +14,8 @@ from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.common.erasure_journal import record_erasure
+
 from .errors import AccountError
 from .models import (
     AuthEmailDelivery,
@@ -312,7 +314,7 @@ def delete_data(request, kind):
 
     user = locked_session_user(request, recent=True)
     lock_interviews_for_erasure(owner=user)
-    now = timezone.now()
+    now = record_erasure(kind, user.pk, user.pk)
     receipt = secrets.token_urlsafe(32)
     deletion = DeletionRequest.objects.create(
         owner=user,
@@ -320,9 +322,7 @@ def delete_data(request, kind):
         receipt_hash=secret_hash(receipt),
         expires_at=now + timedelta(days=30),
     )
-    revoke_sessions(user)
-    AuthToken.objects.filter(user=user).delete()
-    AuthEmailDelivery.objects.filter(user=user).delete()
+    clear_credentials(user)
     if kind == "account":
         # All current private models have explicit CASCADE/SET_NULL policies.
         user.deletion_requested_at = now
@@ -330,19 +330,32 @@ def delete_data(request, kind):
         user.save(update_fields=["deletion_requested_at", "is_active", "updated_at"])
         user.delete()
     else:
-        from apps.interviews.models import InterviewSession
-        from apps.jobs.models import JobDescription
-        from apps.learning.models import LearningPlan, UserSkillProgress
-        from apps.resumes.models import Resume
-
-        LearningPlan.objects.filter(owner=user).delete()
-        UserSkillProgress.objects.filter(owner=user).delete()
-        InterviewSession.objects.filter(owner=user).delete()
-        Resume.objects.filter(owner=user).delete()
-        JobDescription.objects.filter(owner=user).delete()
-        profile = Profile.objects.select_for_update().filter(user=user).first()
-        version = profile.version + 1 if profile else 1
-        Profile.objects.filter(user=user).delete()
-        Profile.objects.create(user=user, version=version)
+        clear_preparation(user, now)
     logout(request._request)
     return deletion, receipt
+
+
+def clear_credentials(user):
+    revoke_sessions(user)
+    AuthToken.objects.filter(user=user).delete()
+    AuthEmailDelivery.objects.filter(user=user).delete()
+
+
+def clear_preparation(user, cutoff):
+    from apps.interviews.models import InterviewSession
+    from apps.jobs.models import JobDescription
+    from apps.learning.models import LearningPlan, UserSkillProgress
+    from apps.resumes.models import Resume
+
+    for model in (LearningPlan, UserSkillProgress, InterviewSession, Resume, JobDescription):
+        model.objects.filter(owner=user, created_at__lte=cutoff).delete()
+    if (
+        profile := Profile.objects.select_for_update()
+        .filter(user=user, updated_at__lte=cutoff)
+        .first()
+    ):
+        version = profile.version + 1
+        profile.delete()
+        Profile.objects.create(user=user, version=version)
+    else:
+        Profile.objects.get_or_create(user=user)

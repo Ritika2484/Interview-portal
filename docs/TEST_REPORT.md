@@ -60,3 +60,15 @@ npm.cmd run test:e2e
 ```
 
 Raw local results are in the ignored `reports/` directory. [Audit findings and release blockers](SECURITY_AUDIT.md)
+
+## Production follow-up
+
+| Check | Executed result |
+| --- | --- |
+| Django in Docker | 231 passed and one Node-dependent Swagger test was skipped. That test passed separately on Windows. The suite includes rollback on erasure journal failure, ownership, dry-run, invalid journal records and idempotent replay. |
+| Static and configuration checks | Ruff lint and formatting, Django system checks, migration drift and strict OpenAPI validation passed. |
+| Frontend | ESLint, TypeScript, the production Docker build, five Vitest tests and seven Node voice-recorder tests passed. Ten Playwright cases passed, including real registration, Mailpit verification, interview practice, learning and deletion using a synthetic account. The Windows runner needed its test Vite helpers stopped after the assertions finished. |
+| Production recovery drill | The final isolated Compose run passed HTTPS, session and CSRF checks, pgvector migrations, Redis TLS, a Celery task, the no-network parser, private S3 operations against a local emulator, Prometheus scraping and an encrypted archive restore followed by two erasure replays. A prior run timed out during worker startup. The final run used the revised worker probe. |
+| Container OS scans | Both rebuilt application images were scanned. No high or critical findings with vendor fixes available remained. The final backend report still lists 17 critical and 449 high package findings. The frontend report has zero OS findings. |
+
+Evidence includes `qa-phase12-followup-backend.xml`, `qa-phase12-swagger-js.xml`, `phase12-verified-smoke.txt`, `phase12-verified-api-os.json` and `phase12-candidate-ui-os.json` under `reports/`. The target cloud, live hosted AI, GitHub execution and the Linux backup timer remain outside this local verification. [Release gates](DEPLOYMENT.md#release-readiness-report)

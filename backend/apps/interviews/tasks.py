@@ -12,6 +12,7 @@ from django.utils import timezone
 from pydantic import BaseModel
 
 from apps.ai_services.providers import AnalysisError, structured_output
+from apps.common.budget import budget_owner
 from apps.feedback import evaluator
 from apps.feedback.evaluator import InvalidEvidence, Outcome, RubricOutput
 from apps.feedback.models import AnswerEvaluation
@@ -432,13 +433,14 @@ def process_interview(session_id):
         return
     usage = []
     try:
-        if work.configuration.orchestration == OrchestrationMode.LANGGRAPH:
-            from .orchestration.workflow import run_turn
+        with budget_owner(work.configuration.session.owner_id):
+            if work.configuration.orchestration == OrchestrationMode.LANGGRAPH:
+                from .orchestration.workflow import run_turn
 
-            result, reason, graph = run_turn(work, usage)
-        else:
-            result, reason = decide(work, usage)
-            graph = None
+                result, reason, graph = run_turn(work, usage)
+            else:
+                result, reason = decide(work, usage)
+                graph = None
     except Exception:
         # A repeated interruption is handled by the lease. Never log prompts or answers.
         logger.error("interview_processing_failed")

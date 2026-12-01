@@ -10,7 +10,10 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.ai_services.providers import AnalysisError
+from apps.common.budget import budget_owner
+from apps.common.private_storage import StorageUnavailable, fetch_blob, schedule_deletion
 from apps.interviews.models import SessionStatus
+from config.private_parser import ParserUnavailable, parse_at
 
 from .audio import AudioError, decode_audio
 from .models import VoiceStatus, VoiceTurn
@@ -49,8 +52,8 @@ def claim(recording_id):
             pk=recording_id,
             status__in=PENDING,
             audio_expires_at__gt=now,
-            audio__isnull=False,
         )
+        .filter(Q(audio__isnull=False) | ~Q(audio_key=""))
         .filter(Q(lease_until__isnull=True) | Q(lease_until__lte=now))
         .filter(Q(run_after__isnull=True) | Q(run_after__lte=now))
         .first()
@@ -104,6 +107,19 @@ def fail(turn, code, retryable=False):
     )
 
 
+def decode_recording(turn):
+    data = fetch_blob(turn.audio_key, turn.audio)
+    if settings.PRIVATE_PARSER_SOCKET:
+        return parse_at(
+            settings.PRIVATE_PARSER_SOCKET,
+            data,
+            kind="audio",
+            format_name=turn.mime_type,
+            max_seconds=settings.VOICE_MAX_SECONDS,
+        )
+    return decode_audio(data, turn.mime_type, settings.VOICE_MAX_SECONDS)
+
+
 @shared_task(ignore_result=True, acks_late=True, soft_time_limit=65, time_limit=80)
 def transcribe_recording(recording_id):
     turn = claim(recording_id)
@@ -112,9 +128,7 @@ def transcribe_recording(recording_id):
     try:
         if turn.policy_version != options()["policy_version"]:
             raise AnalysisError("VOICE_CONSENT_CHANGED")
-        wav, duration_ms = decode_audio(
-            bytes(turn.audio), turn.mime_type, settings.VOICE_MAX_SECONDS
-        )
+        wav, duration_ms = decode_recording(turn)
         if not active_lease(turn).update(duration_ms=duration_ms, updated_at=timezone.now()):
             return
         if (
@@ -126,9 +140,10 @@ def transcribe_recording(recording_id):
             .exists()
         ):
             raise AnalysisError("VOICE_TURN_CLOSED")
-        result = transcription_provider(turn.transcription_provider).transcribe(
-            wav, model=turn.transcription_model, language=turn.language
-        )
+        with budget_owner(turn.question.session.owner_id):
+            result = transcription_provider(turn.transcription_provider).transcribe(
+                wav, model=turn.transcription_model, language=turn.language
+            )
         active_lease(turn).update(
             status=VoiceStatus.REVIEW,
             original_transcript=result,
@@ -143,6 +158,10 @@ def transcribe_recording(recording_id):
         )
     except AudioError as exc:
         fail(turn, str(exc))
+    except StorageUnavailable:
+        fail(turn, "STORAGE_UNAVAILABLE", retryable=True)
+    except ParserUnavailable:
+        fail(turn, "PARSER_UNAVAILABLE", retryable=True)
     except AnalysisError as exc:
         fail(turn, str(exc), retryable=exc.retryable)
     except SoftTimeLimitExceeded:
@@ -156,14 +175,17 @@ def transcribe_recording(recording_id):
 @transaction.atomic
 def purge_recordings():
     now = timezone.now()
-    audio_ids = list(
+    expired_audio = list(
         VoiceTurn.objects.select_for_update(skip_locked=True)
-        .filter(audio_expires_at__lte=now, audio__isnull=False)
+        .filter(audio_expires_at__lte=now)
+        .filter(Q(audio__isnull=False) | ~Q(audio_key=""))
         .order_by("audio_expires_at")
-        .values_list("pk", flat=True)[:100]
+        .values_list("pk", "audio_key")[:100]
     )
-    audio = VoiceTurn.objects.filter(pk__in=audio_ids)
-    audio.update(audio=None, updated_at=now)
+    for _, key in expired_audio:
+        schedule_deletion(key)
+    audio = VoiceTurn.objects.filter(pk__in=[pk for pk, _ in expired_audio])
+    audio.update(audio=None, audio_key="", updated_at=now)
     audio.filter(status__in=PENDING).update(
         status=VoiceStatus.FAILED,
         error_code="AUDIO_EXPIRED",

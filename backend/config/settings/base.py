@@ -16,6 +16,22 @@ env = environ.Env()
 
 # Only development opts into reading a local file, before importing this module.
 SECRET_KEY = env("DJANGO_SECRET_KEY")
+PRIVATE_S3_BUCKET = env("PRIVATE_S3_BUCKET", default="")
+PRIVATE_S3_ENDPOINT = env("PRIVATE_S3_ENDPOINT", default="")
+PRIVATE_S3_REGION = env("PRIVATE_S3_REGION", default="auto")
+PRIVATE_PARSER_SOCKET = ""
+ERASURE_JOURNAL_BUCKET = env("ERASURE_JOURNAL_BUCKET", default="")
+ERASURE_RESTORE_DATABASE = env("ERASURE_RESTORE_DATABASE", default="")
+RESUME_RAW_RETENTION_DAYS = env.int("RESUME_RAW_RETENTION_DAYS", default=0)
+AI_ENFORCE_BUDGET = False
+AI_RESERVATION_MICROS = {}
+AI_MONTHLY_LIMIT_MICROS = 0
+AI_USER_DAILY_LIMIT_MICROS = 0
+AI_USER_DAILY_CALLS = 0
+OPS_METRICS_TOKEN = env("OPS_METRICS_TOKEN", default="")
+OPS_MULTIPROCESS_METRICS = env.bool("OPS_MULTIPROCESS_METRICS", default=False)
+BACKUP_STATUS_FILE = env("BACKUP_STATUS_FILE", default="")
+TRUSTED_INGRESS_IPS = ()
 DEBUG = False
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[])
 ROOT_URLCONF = "config.urls"
@@ -78,10 +94,14 @@ DATABASES = {"default": env.db("DATABASE_URL")}
 if DATABASES["default"]["ENGINE"] != "django.db.backends.postgresql":
     raise ImproperlyConfigured("DATABASE_URL must select PostgreSQL; SQLite is not supported.")
 DATABASES["default"].update(CONN_MAX_AGE=env.int("DATABASE_CONN_MAX_AGE", default=60))
+statement_timeout = env.int("DATABASE_STATEMENT_TIMEOUT_MS", default=5000)
+lock_timeout = env.int("DATABASE_LOCK_TIMEOUT_MS", default=0)
+if not 1000 <= statement_timeout <= 600_000 or not 0 <= lock_timeout <= 60_000:
+    raise ImproperlyConfigured("Database timeouts are outside the supported range.")
 DATABASES["default"]["OPTIONS"] = {
     **DATABASES["default"].get("OPTIONS", {}),
     "connect_timeout": 3,
-    "options": "-c statement_timeout=5000",
+    "options": f"-c statement_timeout={statement_timeout} -c lock_timeout={lock_timeout}",
 }
 REDIS_URL = env("REDIS_URL")
 CACHES = {
@@ -204,6 +224,10 @@ CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {"socket_timeout": 3}
 CELERY_RESULT_EXPIRES = 3600
 CELERY_WORKER_HIJACK_ROOT_LOGGER = False
 CELERY_BEAT_SCHEDULE = {
+    "private-data-maintenance": {
+        "task": "apps.common.tasks.maintain_private_data",
+        "schedule": 120.0,
+    },
     "dispatch-learning-plans": {
         "task": "apps.learning.tasks.dispatch_learning_plans",
         "schedule": 10.0,

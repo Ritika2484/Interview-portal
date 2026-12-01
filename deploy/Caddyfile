@@ -1,0 +1,65 @@
+{
+    admin off
+    servers {
+        timeouts {
+            read_header 10s
+            read_body 30s
+            write 75s
+            idle 60s
+        }
+        max_header_size 32KiB
+    }
+}
+
+http://127.0.0.1:2016 {
+    bind 127.0.0.1
+    respond /internal-healthz ok
+}
+
+{$SITE_ADDRESS} {
+    encode zstd gzip
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+        Referrer-Policy same-origin
+        X-Frame-Options DENY
+        Permissions-Policy "camera=(), microphone=(self), geolocation=()"
+        Strict-Transport-Security "max-age=31536000"
+    }
+
+    @api path /api/* /health/*
+    handle @api {
+        request_body {
+            max_size 11MiB
+        }
+        reverse_proxy api:8000 {
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+            transport http {
+                dial_timeout 3s
+                response_header_timeout 65s
+            }
+        }
+    }
+
+    @restricted path /ops /ops/* /admin /admin/*
+    handle @restricted {
+        respond 404
+    }
+
+    handle {
+        header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        root * /srv
+        @assets path /assets/*
+        handle @assets {
+            header Cache-Control "public, max-age=31536000, immutable"
+            file_server
+        }
+        handle {
+            header Cache-Control "no-cache"
+            try_files {path} /index.html
+            file_server
+        }
+    }
+}
+

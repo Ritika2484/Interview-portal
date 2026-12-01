@@ -9,6 +9,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from django.conf import settings
 from pydantic import ValidationError
 
+from apps.common.budget import BudgetDenied, meter
+
 from .extraction import JobOutput, ResumeOutput
 
 SYSTEM = (
@@ -39,6 +41,18 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def post_json(url, headers, payload, *, timeout=15):
+    operation = "embedding" if url.endswith("/embeddings") else "generation"
+    try:
+        with meter(operation) as measurement:
+            response = request_json(url, headers, payload, timeout=timeout)
+            if measurement is not None:
+                measurement["response"] = response
+            return response
+    except BudgetDenied as exc:
+        raise AnalysisError(str(exc)) from None
+
+
+def request_json(url, headers, payload, *, timeout):
     request = Request(
         url, json.dumps(payload).encode(), {"Content-Type": "application/json", **headers}
     )

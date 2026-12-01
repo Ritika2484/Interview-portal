@@ -1,8 +1,9 @@
-name: Backend CI
+name: Platform CI
 
 on:
   push:
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -96,3 +97,47 @@ jobs:
       - name: Stop disposable stack
         if: always()
         run: docker compose down --volumes
+
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  dependency-audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v6.1.0
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: python -m pip install pip-audit==2.10.1
+      - run: pip-audit --disable-pip --no-deps -r requirements/base.txt
+      - run: pip-audit --disable-pip --no-deps -r requirements/dev.txt
+      - run: npm audit
+        working-directory: frontend
+
+  production-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: docker build --target production -f backend/Dockerfile -t interview-api:phase12-local .
+      - run: docker build -f frontend/Dockerfile -t interview-ui:phase12-local .
+      - run: python deploy/production_smoke.py

@@ -1,0 +1,13 @@
+[Unit]
+Description=Encrypted offsite Interview Studio database backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/interview/backup.env
+ExecStart=/usr/bin/bash /opt/interview/deploy/backup.sh
+TimeoutStartSec=30min
+UMask=0077
+NoNewPrivileges=true
+

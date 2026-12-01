@@ -4,13 +4,17 @@ from datetime import timedelta
 
 from billiard.exceptions import SoftTimeLimitExceeded
 from celery import shared_task
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.common.budget import budget_owner
+from apps.common.private_storage import StorageUnavailable, fetch_blob
 from apps.jobs.models import JobDescription
 from apps.resumes.documents import DocumentError, extract_text
 from apps.resumes.models import Resume
+from config.private_parser import ParserUnavailable, parse_at
 
 from .extraction import ground, local_extract, minimized_source
 from .providers import AnalysisError, extract
@@ -70,6 +74,15 @@ def claim(model, record_id):
         return record
 
 
+def resume_text(record):
+    data = fetch_blob(record.document_key, record.document)
+    if settings.PRIVATE_PARSER_SOCKET:
+        return parse_at(
+            settings.PRIVATE_PARSER_SOCKET, data, kind="resume", format_name=record.file_type
+        )
+    return extract_text(data, record.file_type)
+
+
 @shared_task(ignore_result=True, acks_late=True, soft_time_limit=70, time_limit=85)
 def process_analysis(kind, record_id):
     model = MODELS[kind]
@@ -85,11 +98,7 @@ def process_analysis(kind, record_id):
 
     fields = {}
     try:
-        source = (
-            extract_text(bytes(record.document), record.file_type)
-            if kind == "resume"
-            else record.text
-        )
+        source = resume_text(record) if kind == "resume" else record.text
         if kind == "resume":
             fields["source_text"] = source
         items = local_extract(source, kind)
@@ -97,9 +106,10 @@ def process_analysis(kind, record_id):
         if record.provider != "local":
             minimized = minimized_source(source, kind)
             if minimized and active.exists():
-                ai_items = extract(
-                    record.provider, record.model_name, kind, minimized, record_usage
-                )
+                with budget_owner(record.owner_id):
+                    ai_items = extract(
+                        record.provider, record.model_name, kind, minimized, record_usage
+                    )
                 # Require quotes from the provider input and resolve their original offsets.
                 permitted = [item for item in ai_items if item["quote"] in minimized]
                 hosted = ground(permitted, source, origin="ai", resume=kind == "resume")
@@ -116,6 +126,18 @@ def process_analysis(kind, record_id):
         fields.update(status="completed", extracted=findings[:100], error_code="")
     except model.DoesNotExist:
         return  # Erased while processing.
+    except (StorageUnavailable, ParserUnavailable) as exc:
+        code = "PARSER_UNAVAILABLE" if isinstance(exc, ParserUnavailable) else "STORAGE_UNAVAILABLE"
+        if record.attempts < 2:
+            active.update(
+                status="pending",
+                error_code=code,
+                lease_id=None,
+                lease_until=timezone.now() + timedelta(seconds=30),
+                updated_at=timezone.now(),
+            )
+            return
+        fields.update(status="failed", error_code=code)
     except (AnalysisError, DocumentError) as exc:
         fields.update(status="failed", error_code=str(exc))
     except SoftTimeLimitExceeded:

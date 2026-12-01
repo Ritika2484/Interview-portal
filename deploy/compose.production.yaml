@@ -1,0 +1,221 @@
+name: interview-production
+
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-app: &app
+  image: ${BACKEND_IMAGE:?provide backend image}
+  env_file: ${APP_ENV:?provide path to application env}
+  environment:
+    DJANGO_SETTINGS_MODULE: config.settings.production
+    AWS_EC2_METADATA_DISABLED: "true"
+  volumes:
+    - ${CA_DIR:?provide CA directory}:/run/internal-ca:ro
+    - ${OPS_STATE_DIR:?provide ops state directory}:/ops-state:ro
+  read_only: true
+  tmpfs: ["/tmp:mode=1777,size=256m"]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  init: true
+  logging: *logs
+
+services:
+  frontend:
+    image: ${FRONTEND_IMAGE:?provide frontend image}
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?provide site address}
+    ports:
+      - "${LISTEN_IP:-0.0.0.0}:${HTTP_PORT:-80}:80"
+      - "${LISTEN_IP:-0.0.0.0}:${HTTPS_PORT:-443}:443"
+    volumes: [caddy_data:/data, caddy_config:/config]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=32m"]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    init: true
+    restart: unless-stopped
+    mem_limit: 256m
+    logging: *logs
+    networks:
+      proxy:
+        ipv4_address: 172.29.54.10
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q -O - http://127.0.0.1:2016/internal-healthz | grep -qx ok']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  api:
+    <<: *app
+    restart: unless-stopped
+    mem_limit: 1g
+    networks: [proxy, data, monitor]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, /app/backend/config/probe.py]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  migrate:
+    <<: *app
+    profiles: [release]
+    env_file:
+      - ${APP_ENV:?provide path to application env}
+      - ${MIGRATION_ENV:?provide migration env}
+    entrypoint: [python, manage.py, migrate_locked]
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      DATABASE_STATEMENT_TIMEOUT_MS: "300000"
+      DATABASE_LOCK_TIMEOUT_MS: "5000"
+    networks: [data]
+    mem_limit: 768m
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    <<: *app
+    command: [celery, -A, config, worker, --loglevel=INFO, --concurrency=2, --hostname=worker@%h]
+    restart: unless-stopped
+    stop_grace_period: 140s
+    mem_limit: 2g
+    volumes:
+      - ${CA_DIR:?provide CA directory}:/run/internal-ca:ro
+      - ${OPS_STATE_DIR:?provide ops state directory}:/ops-state:ro
+      - parser_socket:/run/private-parser:ro
+    networks: [data, outbound]
+    depends_on:
+      api:
+        condition: service_healthy
+      parser:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -m, config.probe, worker]
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 45s
+
+  parser:
+    image: ${BACKEND_IMAGE:?provide backend image}
+    entrypoint: [python, -m, config.private_parser]
+    environment:
+      OPENBLAS_NUM_THREADS: "1"
+    network_mode: none
+    volumes: [parser_socket:/run/private-parser]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=64m"]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    init: true
+    restart: unless-stopped
+    mem_limit: 384m
+    pids_limit: 48
+    cpus: 1
+    logging: *logs
+    healthcheck:
+      test: [CMD, python, -m, config.private_parser, --check]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+
+  beat:
+    <<: *app
+    command: [celery, -A, config, beat, --loglevel=INFO, --schedule=/tmp/celerybeat-schedule]
+    restart: unless-stopped
+    mem_limit: 384m
+    networks: [data]
+    depends_on:
+      worker:
+        condition: service_healthy
+
+  db:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm
+    entrypoint: ["/bin/sh", "/deployment/postgres-entrypoint.sh"]
+    env_file: ${DATABASE_ENV:?provide database bootstrap env}
+    environment:
+      POSTGRES_DB: interview
+      POSTGRES_USER: interview_bootstrap
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ${DB_TLS_DIR:?provide DB certificate directory}:/tls-input:ro
+      - ./postgres-entrypoint.sh:/deployment/postgres-entrypoint.sh:ro
+      - ./pg_hba.conf:/deployment/pg_hba.conf:ro
+      - ./init-postgres.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    tmpfs: ["/run/server-tls:mode=0700"]
+    restart: unless-stopped
+    mem_limit: 1536m
+    shm_size: 256m
+    logging: *logs
+    networks: [data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U interview_bootstrap -d interview -h 127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  redis:
+    image: redis:7.4.12-alpine3.22
+    entrypoint: ["/bin/sh", "/deployment/redis-entrypoint.sh"]
+    env_file: ${REDIS_ENV:?provide redis env}
+    volumes:
+      - redis_data:/data
+      - ${REDIS_TLS_DIR:?provide Redis certificate directory}:/tls-input:ro
+      - ${CA_DIR:?provide CA directory}:/run/internal-ca:ro
+      - ./redis-entrypoint.sh:/deployment/redis-entrypoint.sh:ro
+    tmpfs: ["/run/server-tls:mode=0700"]
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *logs
+    networks: [data]
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli --tls --cacert /run/internal-ca/ca.crt --sni redis -h redis ping | grep -qx PONG']
+      interval: 10s
+      timeout: 4s
+      retries: 12
+
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.16.0
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.path=/prometheus, --storage.tsdb.retention.time=7d, --storage.tsdb.retention.size=1GB]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ${METRICS_SECRET_FILE:?provide metrics token file}:/etc/prometheus/api-token:ro
+      - prometheus_data:/prometheus
+    networks: [monitor]
+    mem_limit: 512m
+    restart: unless-stopped
+    logging: *logs
+
+networks:
+  proxy:
+    ipam:
+      config: [{subnet: 172.29.54.0/24}]
+  data:
+    internal: true
+  monitor:
+    internal: true
+  outbound:
+
+volumes:
+  caddy_data:
+  caddy_config:
+  postgres_data:
+  redis_data:
+  prometheus_data:
+  parser_socket:
+

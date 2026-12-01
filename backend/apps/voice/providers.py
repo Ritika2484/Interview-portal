@@ -8,6 +8,7 @@ from urllib.request import Request, build_opener
 from django.conf import settings
 
 from apps.ai_services.providers import AnalysisError, NoRedirect
+from apps.common.budget import BudgetDenied, meter
 
 from .policy import OPENAI_STT_ENDPOINT
 
@@ -23,6 +24,17 @@ class SpeechProvider(Protocol):
 
 
 def read_response(url, token, media_type, body, *, timeout, max_bytes):
+    operation = "speech" if url.endswith("/speech") else "transcription"
+    try:
+        with meter(operation):
+            return fetch_response(
+                url, token, media_type, body, timeout=timeout, max_bytes=max_bytes
+            )
+    except BudgetDenied as exc:
+        raise AnalysisError(str(exc)) from None
+
+
+def fetch_response(url, token, media_type, body, *, timeout, max_bytes):
     headers = {"Content-Type": media_type}
     if token:
         headers["Authorization"] = f"Bearer {token}"

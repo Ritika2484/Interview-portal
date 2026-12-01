@@ -28,6 +28,8 @@ def production_environment():
         "AUTH_PUBLIC_BASE_URL": "https://app.example.com",
         "EMAIL_HOST": "smtp.example.com",
         "DEFAULT_FROM_EMAIL": "no-reply@example.com",
+        "PRIVATE_S3_BUCKET": "private-test-bucket",
+        "ERASURE_JOURNAL_BUCKET": "private-test-journal",
     }
 
 
@@ -57,6 +59,11 @@ def import_production(changes=None, expression="print(s.DEBUG)"):
         {"DATABASE_URL": "sqlite:///local.sqlite3"},
         {"AUTH_PUBLIC_BASE_URL": "http://app.example.com"},
         {"DEFAULT_FROM_EMAIL": "no-reply@example.invalid"},
+        {"PRIVATE_S3_BUCKET": ""},
+        {"PRIVATE_S3_ENDPOINT": "http://s3.example.com"},
+        {"ERASURE_JOURNAL_BUCKET": ""},
+        {"ERASURE_JOURNAL_BUCKET": "private-test-bucket"},
+        {"AI_RESERVATION_MICROS": '{"wrong-operation":1}'},
     ],
 )
 def test_production_rejects_unsafe_configuration(changes):

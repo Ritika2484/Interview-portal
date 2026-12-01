@@ -1,6 +1,13 @@
 .git
 .env
 .env.*
+**/.env
+**/.env.*
+**/*.env
+**/node_modules
+frontend/dist
+frontend/playwright-report
+frontend/test-results
 .venv
 .tools
 .runtime

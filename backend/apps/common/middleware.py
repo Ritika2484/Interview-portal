@@ -8,6 +8,7 @@ from django.http import JsonResponse
 from apps.accounts.errors import problem_body
 
 from .logging import request_id_context
+from .operations import REQUEST_DURATION
 
 logger = logging.getLogger(__name__)
 
@@ -74,11 +75,18 @@ class RequestLogMiddleware:
                     "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
                 )
             route = getattr(request.resolver_match, "url_name", None) or "unmatched"
+            duration = time.monotonic() - started
+            if settings.OPS_METRICS_TOKEN and route not in {
+                "operations-metrics",
+                "health-live",
+                "health-ready",
+            }:
+                REQUEST_DURATION.labels(route, str(response.status_code)).observe(duration)
             logger.info(
                 "http_response",
                 extra={
                     "status_code": response.status_code,
-                    "duration_ms": round((time.monotonic() - started) * 1000, 2),
+                    "duration_ms": round(duration * 1000, 2),
                     "method": request.method,
                     "route": route,
                 },

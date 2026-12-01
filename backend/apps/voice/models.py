@@ -23,6 +23,7 @@ class VoiceTurn(TimestampedUUIDModel):
     digest = models.CharField(max_length=64)
     mime_type = models.CharField(max_length=32)
     audio = models.BinaryField(null=True, editable=False)
+    audio_key = models.CharField(max_length=80, blank=True, db_index=True, editable=False)
     audio_expires_at = models.DateTimeField(db_index=True)
     draft_expires_at = models.DateTimeField(db_index=True)
     policy_version = models.CharField(max_length=64)

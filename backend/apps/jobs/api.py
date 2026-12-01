@@ -17,6 +17,7 @@ from apps.ai_services.api import (
     UsageSerializer,
     submit,
 )
+from apps.common.erasure_journal import record_erasure
 from apps.interviews.services import lock_interviews_for_erasure
 from apps.resumes.models import Resume
 
@@ -93,6 +94,7 @@ class JobResource(RetrieveDestroyAPIView):
         from apps.learning.services import mark_refresh
 
         lock_interviews_for_erasure(job_description=instance)
+        record_erasure("job", instance.owner_id, instance.pk)
         super().perform_destroy(instance)
         mark_refresh(instance.owner_id, erased=True)
 
@@ -199,3 +201,7 @@ class GapResource(RetrieveDestroyAPIView):
     def destroy(self, request, *args, **kwargs):
         locked_session_user(request)
         return super().destroy(request, *args, **kwargs)
+
+    def perform_destroy(self, instance):
+        record_erasure("skill_gap", self.request.user.pk, instance.pk)
+        super().perform_destroy(instance)

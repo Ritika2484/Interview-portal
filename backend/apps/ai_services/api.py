@@ -7,6 +7,7 @@ from rest_framework import serializers
 from apps.accounts.errors import AccountError
 from apps.accounts.serializers import StrictSerializer
 from apps.accounts.services import locked_session_user
+from apps.common.private_storage import StorageUnavailable, write_blob
 from apps.jobs.models import JobDescription
 from apps.resumes.models import Resume
 
@@ -73,6 +74,14 @@ def submit(request, model, raw, allow_external_ai, fields):
     )
     if active >= 4:
         raise AccountError("Wait for current analysis jobs to finish.", "ANALYSIS_QUEUE_LIMIT", 429)
+    if model is Resume:
+        try:
+            inline, key = write_blob("resume", raw)
+        except StorageUnavailable:
+            raise AccountError(
+                "Upload storage is unavailable.", "STORAGE_UNAVAILABLE", 503
+            ) from None
+        fields = {**fields, "document": inline or b"", "document_key": key}
     return queryset.create(
         owner=owner, digest=digest, provider=provider, model_name=model_name, **fields
     ), True

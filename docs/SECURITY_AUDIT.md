@@ -32,3 +32,9 @@ Audit date — 2026-11-30, Asia/Calcutta. Scope included the Django APIs and wor
 - Complete upload parser isolation and prove backup restore with erasure replay. Approve audio, resume, and provider data retention terms.
 - Extend the local transport and authenticated read checks with disposable-stack PostgreSQL, Redis and worker restart drills plus representative queued-write load. Keep administrative login gated until staff access controls are ready.
 - Gate hosted and multilingual quality claims on independent evaluation and approved provider spend limits. [AI quality and evaluation limits](AI_EVALUATION_REPORT.md) · [Manual release checks](MANUAL_TEST_PLAN.md)
+
+## Production follow-up
+
+The production Compose drill verified HTTPS and session security, a network-disabled parser container, and signed private storage operations over local TLS. Recovery replay removed a synthetic account and its sessions from a restored database. Provider bucket permissions, journal immutability, the offsite backup timer and public ingress still require a staging rehearsal. [Release readiness](DEPLOYMENT.md#release-readiness-report)
+
+Trivy reported six backend OS findings with published fixes. Base package upgrades removed those findings and cleared the frontend OS report. Critical and high findings without applicable vendor fixes remain in the backend scan and require review before a public release. FFmpeg processing is confined to the isolated parser and uses fixed audio formats, codecs and arguments. Debian still tracks an open FFmpeg advisory for the installed release line. [Debian FFmpeg advisory](https://security-tracker.debian.org/tracker/CVE-2026-135736)

@@ -15,6 +15,7 @@ from apps.accounts.services import locked_session_user
 from apps.accounts.throttling import AuthRateThrottle
 from apps.ai_services.api import ConsentInput, FindingSerializer, UsageSerializer, submit
 from apps.ai_services.extraction import ResumeCategory, ground
+from apps.common.erasure_journal import record_erasure
 from apps.interviews.services import lock_interviews_for_erasure
 
 from .documents import MAX_FILE_BYTES, DocumentError, identify
@@ -100,7 +101,6 @@ class ResumeList(ListCreateAPIView):
             raw,
             serializer.validated_data["allow_external_ai"],
             {
-                "document": raw,
                 "file_type": file_type,
                 "label": serializer.validated_data["label"],
             },
@@ -132,6 +132,7 @@ class ResumeResource(RetrieveDestroyAPIView):
         from apps.learning.services import mark_refresh
 
         lock_interviews_for_erasure(resume=instance)
+        record_erasure("resume", instance.owner_id, instance.pk)
         super().perform_destroy(instance)
         mark_refresh(instance.owner_id, erased=True)
 

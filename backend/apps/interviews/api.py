@@ -12,6 +12,7 @@ from apps.accounts.errors import AccountError
 from apps.accounts.serializers import StrictSerializer
 from apps.accounts.services import locked_session_user
 from apps.accounts.throttling import AuthRateThrottle
+from apps.common.erasure_journal import record_erasure
 from apps.knowledge.models import Topic
 from apps.knowledge.retrieval import published_chunks
 
@@ -254,6 +255,7 @@ class SessionDetail(SessionView):
         session = get_object_or_404(
             InterviewSession.objects.select_for_update(), pk=pk, owner=owner
         )
+        record_erasure("interview", owner.pk, session.pk)
         session.delete()
         mark_refresh(owner.pk, erased=True)
         return Response(status=204)

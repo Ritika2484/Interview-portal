@@ -47,7 +47,9 @@ class ReadinessView(PublicHealthView):
                 cursor.execute(
                     "SELECT EXISTS(SELECT 1 FROM pg_extension WHERE extname = 'vector'), "
                     "to_regclass('accounts_user') IS NOT NULL, "
-                    "to_regclass('django_session') IS NOT NULL"
+                    "to_regclass('django_session') IS NOT NULL, "
+                    "to_regclass('common_hostedusagewindow') IS NOT NULL, "
+                    "to_regclass('common_privateblobdeletion') IS NOT NULL"
                 )
                 ready = all(cursor.fetchone())
         except DatabaseError:

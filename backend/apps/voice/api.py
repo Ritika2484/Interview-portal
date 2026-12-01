@@ -1,7 +1,7 @@
 import re
 
 from django.conf import settings
-from django.db.models import BooleanField, Case, Value, When
+from django.db.models import BooleanField, Case, Q, Value, When
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import path, reverse
@@ -16,6 +16,8 @@ from rest_framework.response import Response
 from apps.accounts.errors import AccountError
 from apps.accounts.serializers import StrictSerializer
 from apps.ai_services.providers import AnalysisError
+from apps.common.budget import budget_owner
+from apps.common.private_storage import StorageUnavailable, fetch_blob
 from apps.interviews.api import AnswerOutput, SessionView
 from apps.interviews.intelligence import safe_text
 from apps.interviews.services import ensure_accepting_answer
@@ -140,7 +142,7 @@ def available_recordings(question):
         .select_related("question")
         .annotate(
             has_audio=Case(
-                When(audio__isnull=False, then=Value(True)),
+                When(Q(audio__isnull=False) | ~Q(audio_key=""), then=Value(True)),
                 default=Value(False),
                 output_field=BooleanField(),
             )
@@ -245,15 +247,21 @@ class VoiceAudio(SessionView):
             .filter(
                 pk=recording_id,
                 audio_expires_at__gt=timezone.now(),
-                audio__isnull=False,
                 duration_ms__isnull=False,
             )
-            .values_list("audio", "mime_type")
+            .filter(Q(audio__isnull=False) | ~Q(audio_key=""))
+            .values_list("audio", "mime_type", "audio_key")
             .first()
         )
         if not row:
             raise AccountError("Recording playback is unavailable.", "AUDIO_UNAVAILABLE", 404)
-        return ranged_audio(bytes(row[0]), row[1], request.headers.get("Range", ""))
+        try:
+            data = fetch_blob(row[2], row[0])
+        except StorageUnavailable:
+            raise AccountError(
+                "Recording storage is unavailable.", "STORAGE_UNAVAILABLE", 503
+            ) from None
+        return ranged_audio(data, row[1], request.headers.get("Range", ""))
 
 
 class QuestionSpeech(SessionView):
@@ -277,7 +285,8 @@ class QuestionSpeech(SessionView):
                 "This question cannot be read by the provider.", "VOICE_INPUT_EMPTY", 422
             )
         try:
-            audio = speech_provider().synthesize(prompt)
+            with budget_owner(request.user.pk):
+                audio = speech_provider().synthesize(prompt)
         except AnalysisError as exc:
             raise AccountError("Hosted playback is unavailable.", str(exc), 503) from None
         return HttpResponse(audio, content_type="audio/mpeg")

@@ -1,8 +1,12 @@
 # AI Interview Preparation Platform
 
-**Status:** Phase 10 adds the React frontend for accounts, resume and job analysis, text and voice interviews, feedback, learning plans, performance analytics, privacy controls, and knowledge-base administration.
+**Status:** Phase 12 adds an opt-in production Compose topology, private upload storage, usage budgets, backups, and gated image releases. [Deployment and readiness](docs/DEPLOYMENT.md) · [Cost estimate](docs/COST_ESTIMATION.md)
 
 Run the browser workspace at `http://localhost:5173` with Django and Celery in Docker Compose. [Frontend setup and browser verification](docs/FRONTEND.md)
+
+Phase 12 adds database fields and Python packages. Rebuild the development containers and apply migrations before using an existing local stack with the updated code.
+
+If a running API reports `ModuleNotFoundError: No module named 'boto3'`, rebuild the Compose images with `docker compose up --build --wait --wait-timeout 240 api worker`. Compose runs the migration service before starting Django.
 
 Phase 9 adds evidence-linked 7-, 14-, and 30-day preparation plans with prerequisites, curated practice, spaced review, and progress tracking. [Learning APIs and sample plans](docs/LEARNING_PLANS.md)
 

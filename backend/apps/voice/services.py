@@ -8,6 +8,8 @@ from django.utils import timezone
 
 from apps.accounts.errors import AccountError
 from apps.accounts.services import locked_session_user
+from apps.common.erasure_journal import record_erasure
+from apps.common.private_storage import StorageUnavailable, schedule_deletion, write_blob
 from apps.interviews.models import InterviewQuestion
 from apps.interviews.services import (
     answer_for,
@@ -86,12 +88,17 @@ def ingest_recording(request, session_id, question_id, uploaded, metadata):
     if prior.count() >= MAX_TAKES:
         raise AccountError("Recording limit reached for this turn.", "VOICE_TAKE_LIMIT", 409)
     now = timezone.now()
+    try:
+        inline, key = write_blob("voice", data)
+    except StorageUnavailable:
+        raise AccountError("Upload storage is unavailable.", "STORAGE_UNAVAILABLE", 503) from None
     return VoiceTurn.objects.create(
         question=question,
         upload_id=metadata["upload_id"],
         mime_type=mime,
         digest=digest,
-        audio=data,
+        audio=inline,
+        audio_key=key,
         policy_version=policy["policy_version"],
         transcription_provider=policy["transcription_provider"],
         transcription_model=settings.VOICE_STT_MODEL,
@@ -147,19 +154,27 @@ def confirm_transcript(request, session_id, question_id, recording_id, revision)
 
 @transaction.atomic
 def discard_recording(request, session_id, question_id, recording_id):
-    _, question = lock_question(request, session_id, question_id)
+    session, question = lock_question(request, session_id, question_id)
     turn = get_object_or_404(
         question.recordings.defer("audio").select_for_update(), pk=recording_id
     )
+    record_erasure("recording", session.owner_id, turn.pk)
+    clear_recording(turn)
+
+
+def clear_recording(turn):
     if turn.status != VoiceStatus.CONFIRMED:
         turn.status = VoiceStatus.DISCARDED
+    schedule_deletion(turn.audio_key)
     turn.audio = None
+    turn.audio_key = ""
     turn.original_transcript = turn.transcript = turn.error_code = ""
     turn.lease_id = turn.lease_until = turn.run_after = turn.dispatch_after = None
     turn.save(
         update_fields=[
             "status",
             "audio",
+            "audio_key",
             "original_transcript",
             "transcript",
             "error_code",

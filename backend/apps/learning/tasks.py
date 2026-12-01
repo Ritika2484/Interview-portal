@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from apps.ai_services.extraction import INSTRUCTION
 from apps.ai_services.providers import AnalysisError, structured_output
+from apps.common.budget import budget_owner
 from apps.knowledge.retrieval import UNTRUSTED
 
 from .models import CoachingStatus, LearningPlan
@@ -146,16 +147,17 @@ def process_learning_plan(plan_id):
     usage, coaching = [], {}
     if data:
         try:
-            result = structured_output(
-                plan.provider,
-                plan.provider_model,
-                CoachingOutput,
-                {"duration_days": plan.duration_days, "focus": data},
-                usage.append,
-                system=SYSTEM,
-                max_output_tokens=550,
-                timeout=10,
-            )
+            with budget_owner(owner_id):
+                result = structured_output(
+                    plan.provider,
+                    plan.provider_model,
+                    CoachingOutput,
+                    {"duration_days": plan.duration_days, "focus": data},
+                    usage.append,
+                    system=SYSTEM,
+                    max_output_tokens=550,
+                    timeout=10,
+                )
             coaching = validated_coaching(result, {item["skill"] for item in data})
         except (AnalysisError, SoftTimeLimitExceeded):
             pass

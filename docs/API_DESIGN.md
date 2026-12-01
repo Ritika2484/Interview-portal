@@ -65,7 +65,7 @@ Implemented 2026-11-26 unless a row below explicitly says planned. All unsafe ro
 
 All unsafe cookie-based requests, including public login/register/reset, require a valid CSRF token and origin validation. Registration does not log in. Password length 12–128 plus Django validators; email max 254 characters, display_name max 100, IANA timezone validated. Email changes and external OAuth are deferred; no hidden email change in PATCH `/me/`.
 
-Current privacy commands perform small synchronous database erasures and return a terminal receipt (id, kind, state, timestamps, receipt and status_url); they do not return a generic operation_id. Other async/idempotency contracts remain future domain design. GET /me/ returns id/email/role/email_verified_at plus nested profile and an ETag. JWT refresh is unnecessary: idle session renewal is bounded by seven-day absolute expiry. Logout is CSRF-protected and idempotent even for an anonymous client. See the authentication guide for profile bounds and rate limits.
+Privacy commands perform synchronous database erasure and return a receipt containing the id, kind, state, timestamps, receipt token and status URL. Private blob cleanup uses a retrying outbox. For production account, preparation data, resume, job, gap, interview and recording deletions, HTTP 503 `ERASURE_UNAVAILABLE` indicates the erasure journal could not accept the request and the database change was rolled back. Retry after the service recovers. GET /me/ returns id, email, role, email_verified_at, nested profile and an ETag. Idle session renewal is bounded by seven-day absolute expiry. Logout is CSRF-protected and idempotent for anonymous clients. [Recovery and privacy](BACKUP_AND_RECOVERY.md#erasure-journal)
 
 ## Resumes, job descriptions and gaps
 

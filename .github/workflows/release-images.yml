@@ -18,11 +18,14 @@ jobs:
     needs: gates
     environment: release-artifacts
     runs-on: ubuntu-24.04
+    timeout-minutes: 35
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Determine image names
         run: |
           echo "BACKEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-backend:sha-${GITHUB_SHA}" >> "$GITHUB_ENV"
@@ -51,7 +54,7 @@ jobs:
           done
       - name: Attach OS findings
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
           name: release-image-os-findings
           path: reports/*-os-vulnerabilities.json

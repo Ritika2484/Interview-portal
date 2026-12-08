@@ -4,15 +4,17 @@ import json
 import os
 import socket
 import sys
-from urllib.request import Request, urlopen
+from http.client import HTTPConnection
 
 
 def api_ready():
-    request = Request(
-        "http://127.0.0.1:8000/health/ready/", headers={"Host": os.environ["APP_HEALTH_HOST"]}
-    )
-    with urlopen(request, timeout=7) as response:
-        return json.load(response) == {"status": "ready"}
+    connection = HTTPConnection("127.0.0.1", 8000, timeout=7)
+    try:
+        connection.request("GET", "/health/ready/", headers={"Host": os.environ["APP_HEALTH_HOST"]})
+        with connection.getresponse() as response:
+            return response.status == 200 and json.load(response) == {"status": "ready"}
+    finally:
+        connection.close()
 
 
 def worker_ready():

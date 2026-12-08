@@ -1,5 +1,7 @@
 # System architecture
 
+For the current runtime and its production boundaries, see the [implemented architecture overview](../README.md#system-architecture). This document also records the original design and milestone history.
+
 The original target design dates to 2026-11-24. The implementation notes below describe milestones added since the initial backend foundation. [Phase 1 verification](PHASE_1_IMPLEMENTATION.md)
 
 Phase 10 implements the React workspace. Vite serves the SPA and proxies same-origin API requests during development. The deployed topology uses a static frontend and TLS reverse proxy, with server-side session and CSRF enforcement in Django. TanStack Query uses abortable reads and polls active work. Performance views use existing interview feedback and learning progress endpoints. [Frontend architecture and verification](FRONTEND.md)
@@ -8,7 +10,7 @@ Update 2026-11-26: the user's Phase 2 authentication milestone is implemented wi
 
 ## Implemented foundation naming
 
-The original design calls the `feedback` module `evaluations` and the `ai_services` module `ai`. The backend uses Redis with Celery. The core Django apps are accounts, resumes, jobs, interviews, feedback, knowledge, learning, analytics, ai_services, and common. Voice processing lives in its own app. The topology below describes the broader design, including a shared outbox and production object storage.
+The original design calls the `feedback` module `evaluations` and the `ai_services` module `ai`. The backend uses Redis with Celery. The core Django apps are accounts, resumes, jobs, interviews, voice, feedback, knowledge, learning, ai_services, and common. Candidate performance views use interview feedback and learning progress. The topology below records the original proposed design.
 
 ## Goals and boundaries
 

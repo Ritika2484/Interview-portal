@@ -2,6 +2,8 @@
 
 Run date — 2026-11-30. The automated run used the bundled shared corpus, local lexical and hashed-vector retrieval, deterministic interview behavior and structured provider fixtures. Actual provider spend was USD 0.
 
+On 2026-12-07 the Compose rerun reproduced the starter retrieval and feedback fixture counts below. The repeated orchestration comparison also reproduced the completion, recognized-topic counts, and exact-repeat counts. Median session wall times in that run were 453.04 ms for deterministic mode and 518.01 ms for LangGraph. The latest run used three three-question sessions per mode with synchronous local task invocation. The earlier timings remain useful as separate observations of the same synthetic workload. [Final verification](RELEASE_READINESS.md)
+
 ## Retrieval and provenance
 
 PostgreSQL held 18 approved starter documents. The frozen benchmark included 22 relevant queries and four outside-corpus queries.

@@ -98,18 +98,31 @@ def verify_prometheus(run):
         time.sleep(2)
     else:
         raise AssertionError("Prometheus could not scrape authenticated API metrics.")
-    response = run(
-        "exec",
-        "-T",
-        "prometheus",
-        "/bin/busybox",
-        "wget",
-        "-qO-",
-        "http://127.0.0.1:9090/api/v1/rules",
-        capture_output=True,
-    )
-    rules = json.loads(response.stdout)["data"]["groups"][0]["rules"]
-    assert len(rules) == 5 and all(rule["health"] == "ok" for rule in rules)
+    # Rule evaluation runs on a separate schedule and can begin after the first scrape.
+    rule_health = {}
+    for _ in range(40):
+        response = run(
+            "exec",
+            "-T",
+            "prometheus",
+            "/bin/busybox",
+            "wget",
+            "-qO-",
+            "http://127.0.0.1:9090/api/v1/rules",
+            capture_output=True,
+        )
+        groups = json.loads(response.stdout)["data"]["groups"]
+        rule_health = {
+            rule["name"]: rule["health"]
+            for group in groups
+            if group["name"] == "interview_pilot"
+            for rule in group["rules"]
+        }
+        if len(rule_health) == 5 and all(health == "ok" for health in rule_health.values()):
+            break
+        time.sleep(2)
+    else:
+        raise AssertionError(f"Prometheus did not evaluate all five rules: {rule_health}")
     print("PASS Prometheus authenticated scrape and five alert rules.")
 
 

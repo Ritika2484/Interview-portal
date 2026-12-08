@@ -59,7 +59,6 @@ INSTALLED_APPS = [
     "apps.feedback",
     "apps.knowledge",
     "apps.learning",
-    "apps.analytics",
     "apps.ai_services",
     "apps.common",
 ]

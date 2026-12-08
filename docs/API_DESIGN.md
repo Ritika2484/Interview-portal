@@ -1,5 +1,7 @@
 # REST API design
 
+The running application's OpenAPI schema defines the implemented contract. Start with the [route index and schema instructions](../README.md#api-documentation). This document also retains early proposals and route sketches for design history.
+
 Phase 9 adds owner-scoped learning plans, daily tasks, practice recommendations, and skill and topic progress under `/api/v1/learning/`. [Learning API contracts](LEARNING_PLANS.md#api-contract)
 
 Phase 8 adds an optional `orchestration: "langgraph"` request field for interview creation and a read-only owner status and report endpoint at `/api/v1/interviews/{id}/orchestration/`. [Adaptive API and workflow](ADAPTIVE_ORCHESTRATION.md#api)
@@ -10,7 +12,7 @@ Phase 6 adds owner-only session feedback and per-question feedback after an inte
 
 Phase 5 adds administrator knowledge ingestion and revision management under `/api/v1/admin/knowledge/documents/`, plus technical evidence and resource fields in terminal interview history. [Implemented RAG contracts and examples](RAG.md#administrative-ingestion)
 
-The current API supports health, authentication, owner profiles, data deletion, resume and job analysis, and text mock interviews. The base path is `/api/v1/`. Requests use JSON over HTTPS except multipart document uploads. IDs are UUIDs and timestamps use UTC ISO-8601. The base authentication method is a session cookie. Swagger is available in development and testing. [Authentication API](AUTHENTICATION.md) · [Resume and job analysis API](RESUME_JOB_ANALYSIS.md) · [Text interview API](TEXT_INTERVIEWS.md)
+Product routes use the `/api/v1/` prefix. Requests use JSON over HTTPS except multipart uploads. Private resource IDs use UUIDs, and timestamps use ISO-8601. Browser authentication uses a session cookie and CSRF for writes. Swagger is available when API docs are enabled in development or testing. [Authentication API](AUTHENTICATION.md) · [Resume and job analysis API](RESUME_JOB_ANALYSIS.md) · [Text interview API](TEXT_INTERVIEWS.md)
 
 ## Common contract
 

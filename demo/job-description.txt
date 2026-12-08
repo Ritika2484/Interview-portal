@@ -1,0 +1,18 @@
+Job Title
+Backend Engineer
+
+Responsibilities
+Build and maintain a Django REST API for a fictional community library.
+Add SQL tests for concurrent book reservations and document PostgreSQL query behavior.
+
+Required Skills
+Python
+Django
+SQL
+
+Preferred Skills
+Redis
+Kubernetes
+
+Experience Requirements
+2 years of backend development or equivalent project experience.

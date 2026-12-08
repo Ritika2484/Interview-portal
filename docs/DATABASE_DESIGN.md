@@ -1,5 +1,7 @@
 # Database design
 
+The [implemented entity diagram](../README.md#database-design) covers the current principal relationships. Django models and their migrations define the actual tables and constraints. The Phase 2 inventory and conceptual schema below are historical design records.
+
 Status updated 2026-11-26: accounts.0001/0002 implement the UUID/email identity and authentication schema below; knowledge.0001 enables pgvector. Django supplies auth/admin/session tables. Other interview/resume/AI/learning tables below remain proposed. App naming maps are in [architecture](ARCHITECTURE.md); [authentication](AUTHENTICATION.md) records current verification. Compose targets PostgreSQL 17 with pgvector.
 
 ## Implemented authentication schema (2026-11-26)

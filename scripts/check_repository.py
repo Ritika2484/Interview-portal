@@ -9,7 +9,10 @@ def main():
     failures = []
     for name in sys.argv[1:]:
         path = Path(name)
-        if path.name.startswith(".env") and path.name != ".env.example":
+        is_environment = (
+            path.name.startswith(".env") or path.suffix == ".env" or ".env." in path.name
+        )
+        if is_environment and not path.name.endswith(".env.example"):
             failures.append(f"Environment file must not be committed: {name}")
         if path.is_file():
             try:
